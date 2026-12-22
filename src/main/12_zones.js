@@ -24,7 +24,8 @@ const ZoneRules = {
     if (!gate) { const n = GATES.reduce((a, g) => (Math.abs(v.x - (g.x0 + g.x1) / 2) < Math.abs(v.x - (a.x0 + a.x1) / 2) ? g : a)); this.side = v.x < (n.x0 + n.x1) / 2 ? -1 : 1; }
     // changing shape in mid air does not get you through either, and nor does landing on top and driving over
     const high = gate && v.y - Math.max(0, groundAt(v.x, pathZ(v.x), 0)) > 16; // well above the real route, on the ground or not
-    if (!high && (v.form !== 'plane' || !v.airborne)) { r.viol = Math.max(0, v.viol - dt * 0.6); return r; }
+    // a plane is caught on the ground and on the water too
+    if (v.form !== 'plane' ? !high : !gate && !v.airborne) { r.viol = Math.max(0, v.viol - dt * 0.6); return r; }
     if (gate) { r.forbidden = true; r.viol = Math.min(1.2, v.viol + dt * 0.55); r.push = this.side * (9 + 34 * r.viol); r.turb = 0.35 + r.viol * 0.7; r.down = 2.2 * r.viol; r.dmg = r.viol > 0.5 ? 1.4 : 0; }
     else r.viol = Math.max(0, v.viol - dt * 0.5);
     if (Math.abs(v.z) > LANE.half) r.turb = Math.max(r.turb, 0.4); if (v.y > LANE.top) { r.down = Math.max(r.down, (v.y - LANE.top) * 0.35); r.turb = Math.max(r.turb, 0.35); }

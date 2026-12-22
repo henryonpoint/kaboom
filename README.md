@@ -21,7 +21,7 @@ Networking is the BlockfrontX system: public relays introduce the players, then 
 | Any seat | Click fires a bomb from the roof launcher. V changes view |
 | Anywhere aboard, wheel free | P takes the wheel (on a phone, tap Drive) |
 | RV | W S drive, A D steer, Space handbrake, G front winch, B rear winch, Z X gears, C brick on the pedal, Q back door |
-| Plane | W S throttle, A D turn, Down arrow or Space nose up, Up arrow or Shift nose down |
+| Plane | W S or mouse wheel moves the throttle and it stays where you leave it (or drag the slider), A D turn, Down arrow or Space nose up, Up arrow or Shift nose down. Throttle fully closed puts the flaps out for landing |
 | Boat | W S paddle, A D steer, G anchor |
 | Driver and copilot | H honk |
 

@@ -31,16 +31,18 @@ three.js 0.180 for drawing, cannon-es 0.20 for rigid bodies, custom code for tyr
 
 ## 4. Why a plane cannot skip the map
 
+The plane flies freely over most of the map. Four storm gates cross the whole valley, at any height, and blow it back the way it came: on the ground, on the water, or in the air. Changing shape in mid air or landing on top of the ridge does not get around them.
+
 | Leg | Wants | What stops a plane |
 | --- | --- | --- |
-| Tallpine Woods | RV | Weak thrust, then turbulence, damage, dead engines |
+| Tallpine Woods | RV | Nothing: fly here as much as you like |
 | Squeeze Ridge | RV | An 84 m ridge under a storm, and a tunnel narrower than the wings. Before it, a plank bridge with no railings. Rockslide: bomb it |
-| Goose Lake and river | Boat | Geese, low stone arches, a waterfall that drowns engines |
+| Goose Lake and river | Boat | The lake is open. The river canyon belongs to the geese |
 | The Big Nope | Plane | This one is the sky lane. Fuel is short, so fly the rings. Bounds left, right and up |
 | Magnet Mile, Slip Hill | RV | Magnets, a low bridge, a second rockslide, and mud that needs the winch |
 | Bad Mood Ocean | Boat | Waterspouts, mines, and something with tentacles |
 
-On top of that every hub must be visited in order, on the ground. Fly past one and Doreen tows you back.
+On top of that every hub must be visited in order, on the ground. Fly past one and you have 25 seconds to turn around before Doreen tows you back.
 
 ## 5. Slices
 

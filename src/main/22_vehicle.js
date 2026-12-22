@@ -16,7 +16,7 @@ const Vehicle = {
     const b = this.body = new CANNON.Body({ mass: MASS, linearDamping: 0.01, angularDamping: 0.12 });
     b.addShape(new CANNON.Box(new CANNON.Vec3(1.65, 1.3, 4.45)), new CANNON.Vec3(0, 0.35, 0));
     this.wing = new CANNON.Box(new CANNON.Vec3(7.2, 0.15, 0.95)); this.fixInertia(); phys.addBody(b);
-    b.addEventListener('collide', (e) => { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), t = e.body && SOLIDS.find((s) => s.body === e.body); if (t && t.tree && v > 9) Sim.toFell.push(t.tree); if (v > 3) this.impact(v, 'thing'); });
+    b.addEventListener('collide', (e) => { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), t = e.body && SOLIDS.find((s) => s.body === e.body); if (t && t.tree && (v > 9 || G.S.form === 'plane')) Sim.toFell.push(t.tree); if (v > 3) this.impact(v, 'thing'); });
   },
   fixInertia() { const b = this.body; b.inertia.set(MASS * 7.2, MASS * 7.8, MASS * 1.7); b.invInertia.set(1 / b.inertia.x, 1 / b.inertia.y, 1 / b.inertia.z); b.updateInertiaWorld(true); },
   setWing(on) { const b = this.body, has = b.shapes.includes(this.wing); if (on && !has) b.addShape(this.wing, new CANNON.Vec3(0, 1.2, -0.6)); if (!on && has) b.removeShape(this.wing); this.fixInertia(); },
@@ -69,6 +69,7 @@ const Vehicle = {
     this.speed = this.vel.dot(_f);
     const form = S.tf && S.tf.t > S.tf.dur * 0.5 ? 'none' : S.form, C = CONTROLLERS[form] || CONTROLLERS.none;
     this.fwd = _f.clone(); this.up = _u.clone(); this.right = V3().crossVectors(this.fwd, this.up);
+    (this.was ||= { v: V3(), w: V3() }).v.copy(this.body.velocity); this.was.w.copy(this.body.angularVelocity);
     const Z = this.zone = ZoneRules.evaluate({ form: S.form, x: this.pos.x, y: this.pos.y, z: this.pos.z, airborne: this.airborne, viol: S.viol }, dt); S.viol = Z.viol; if (Z.push && S.form !== 'plane') this.force(MASS * Z.push * 1.3, -MASS * Z.down, 0, V3());
     C.step(this, S, dt, Z);
     const hull = this.hullContact(HULL, form === 'boat' ? 52000 : 46000, 2600, form === 'boat' ? 0.55 : 0.5) + (S.form === 'plane' ? this.hullContact(WING, 16000, 1200, 0.3) : 0);

@@ -191,7 +191,8 @@ const ZoneRules = {
     if (!gate) { const n = GATES.reduce((a, g) => (Math.abs(v.x - (g.x0 + g.x1) / 2) < Math.abs(v.x - (a.x0 + a.x1) / 2) ? g : a)); this.side = v.x < (n.x0 + n.x1) / 2 ? -1 : 1; }
     // changing shape in mid air does not get you through either, and nor does landing on top and driving over
     const high = gate && v.y - Math.max(0, groundAt(v.x, pathZ(v.x), 0)) > 16; // well above the real route, on the ground or not
-    if (!high && (v.form !== 'plane' || !v.airborne)) { r.viol = Math.max(0, v.viol - dt * 0.6); return r; }
+    // a plane is caught on the ground and on the water too
+    if (v.form !== 'plane' ? !high : !gate && !v.airborne) { r.viol = Math.max(0, v.viol - dt * 0.6); return r; }
     if (gate) { r.forbidden = true; r.viol = Math.min(1.2, v.viol + dt * 0.55); r.push = this.side * (9 + 34 * r.viol); r.turb = 0.35 + r.viol * 0.7; r.down = 2.2 * r.viol; r.dmg = r.viol > 0.5 ? 1.4 : 0; }
     else r.viol = Math.max(0, v.viol - dt * 0.5);
     if (Math.abs(v.z) > LANE.half) r.turb = Math.max(r.turb, 0.4); if (v.y > LANE.top) { r.down = Math.max(r.down, (v.y - LANE.top) * 0.35); r.turb = Math.max(r.turb, 0.35); }
@@ -338,7 +339,7 @@ const Vehicle = {
     const b = this.body = new CANNON.Body({ mass: MASS, linearDamping: 0.01, angularDamping: 0.12 });
     b.addShape(new CANNON.Box(new CANNON.Vec3(1.65, 1.3, 4.45)), new CANNON.Vec3(0, 0.35, 0));
     this.wing = new CANNON.Box(new CANNON.Vec3(7.2, 0.15, 0.95)); this.fixInertia(); phys.addBody(b);
-    b.addEventListener('collide', (e) => { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), t = e.body && SOLIDS.find((s) => s.body === e.body); if (t && t.tree && v > 9) Sim.toFell.push(t.tree); if (v > 3) this.impact(v, 'thing'); });
+    b.addEventListener('collide', (e) => { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), t = e.body && SOLIDS.find((s) => s.body === e.body); if (t && t.tree && (v > 9 || G.S.form === 'plane')) Sim.toFell.push(t.tree); if (v > 3) this.impact(v, 'thing'); });
   },
   fixInertia() { const b = this.body; b.inertia.set(MASS * 7.2, MASS * 7.8, MASS * 1.7); b.invInertia.set(1 / b.inertia.x, 1 / b.inertia.y, 1 / b.inertia.z); b.updateInertiaWorld(true); },
   setWing(on) { const b = this.body, has = b.shapes.includes(this.wing); if (on && !has) b.addShape(this.wing, new CANNON.Vec3(0, 1.2, -0.6)); if (!on && has) b.removeShape(this.wing); this.fixInertia(); },
@@ -391,6 +392,7 @@ const Vehicle = {
     this.speed = this.vel.dot(_f);
     const form = S.tf && S.tf.t > S.tf.dur * 0.5 ? 'none' : S.form, C = CONTROLLERS[form] || CONTROLLERS.none;
     this.fwd = _f.clone(); this.up = _u.clone(); this.right = V3().crossVectors(this.fwd, this.up);
+    (this.was ||= { v: V3(), w: V3() }).v.copy(this.body.velocity); this.was.w.copy(this.body.angularVelocity);
     const Z = this.zone = ZoneRules.evaluate({ form: S.form, x: this.pos.x, y: this.pos.y, z: this.pos.z, airborne: this.airborne, viol: S.viol }, dt); S.viol = Z.viol; if (Z.push && S.form !== 'plane') this.force(MASS * Z.push * 1.3, -MASS * Z.down, 0, V3());
     C.step(this, S, dt, Z);
     const hull = this.hullContact(HULL, form === 'boat' ? 52000 : 46000, 2600, form === 'boat' ? 0.55 : 0.5) + (S.form === 'plane' ? this.hullContact(WING, 16000, 1200, 0.3) : 0);
@@ -565,7 +567,7 @@ const Sim = {
     const V = Vehicle, S = G.S;
     for (const b of this.blasts.slice()) { b.t -= dt; if (b.t <= 0) { this.blasts.splice(this.blasts.indexOf(b), 1); this.explode(b.x, b.y, b.z, b.p, 'barrel'); } }
     BARRELS.forEach((b, i) => { if (!b.gone && Math.abs(b.x - V.pos.x) < 7 && Math.abs(b.z - V.pos.z) < 7) { V.toLocal(_v.set(b.x, barrelY(b), b.z), _w); if (Math.abs(_w.x) < 2.3 && Math.abs(_w.z) < 5.2 && Math.abs(_w.y) < 2.6 && (V.vel.length() > 2.5 || b.sea)) this.popBarrel(i, 0.04); } });
-    if (this.toFell.length) { const tr = []; for (const t of this.toFell) if (fellTree(t)) tr.push(t.i); this.toFell.length = 0; if (tr.length) this.fx('timber', { tr }); }
+    if (this.toFell.length) { const tr = []; for (const t of this.toFell) if (fellTree(t)) tr.push(t.i); this.toFell.length = 0; if (tr.length) { this.fx('timber', { tr }); if (S.form === 'plane' && V.was) { V.body.velocity.set(V.was.v.x * 0.86, V.was.v.y * 0.86, V.was.v.z * 0.86); V.body.angularVelocity.set(V.was.w.x, V.was.w.y, V.was.w.z); } } } // wings go straight through trees
     for (const c of cargo.slice()) if (c.type === 'bomb' && c.fuse > 0 && !c.gone) {
       c.fuse -= dt; const b = c.body, p = b.position; let hit = c.fuse <= 0;
       if (c.hot && c.frame === 'w' && c.t > 0.12) { const g = groundAt(p.x, p.z, p.y + 1), w = waterAt(p.x, p.z, G.time); if (p.y < g + 0.45 || p.y < w + 0.2 || (c.bump > 1.5 && c.t > 0.2)) hit = true; for (const q of BARRELS) if (!q.gone && Math.hypot(q.x - p.x, barrelY(q) - p.y, q.z - p.z) < 1.6) hit = true; }
@@ -1086,7 +1088,7 @@ const Art = {
     this.grandma = Crew.build({ color: 6, hat: 7 }); this.grandma.g.position.set(3088, groundAt(3088, -4), -4); this.grandma.g.rotation.y = Math.PI / 2; this.grandma.g.scale.setScalar(1.25); this.add(this.grandma.g, 3088);
   },
   // walls of weather at the storm gates, seen only from the plane
-  walls() { this.wallM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: U.time, k: { value: 0 }, c: { value: new THREE.Color(0x8a8f98) } }, vertexShader: 'varying vec3 p; void main(){ p = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }', fragmentShader: NOISE + 'uniform float t, k; uniform vec3 c; varying vec3 p; void main(){ vec2 q = vec2(p.z*.018+t*.10, p.y*.026-t*.12); float n = f3(vec3(q*1.6, t*.10)), m = f3(vec3(q.x*5.+n*2., q.y*1.6, t*.2)); float a = smoothstep(.34,.72,n*.65+m*.5)*smoothstep(4.,34.,p.y)*smoothstep(150.,95.,p.y)*smoothstep(225.,170.,abs(p.z)); gl_FragColor = vec4(mix(c*.55, c*1.35, m), a*k*.85*smoothstep(3.,26.,distance(p,cameraPosition)));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }); const g = new THREE.PlaneGeometry(460, 150); g.rotateY(Math.PI / 2); for (const q of GATES) for (const x of [q.x0 + 4, q.x1 - 4]) { const m = new THREE.Mesh(g, this.wallM); m.position.set(x, 75, 0); m.renderOrder = 4; this.add(m, x); } },
+  walls() { this.wallM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: U.time, k: { value: 0 }, c: { value: new THREE.Color(0x8a8f98) } }, vertexShader: 'attribute float gy; varying float hh; varying vec3 p; void main(){ hh = gy; p = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }', fragmentShader: NOISE + 'uniform float t, k; uniform vec3 c; varying float hh; varying vec3 p; void main(){ vec2 q = vec2(p.z*.018+t*.10, p.y*.026-t*.12); float n = f3(vec3(q*1.6, t*.10)), m = f3(vec3(q.x*5.+n*2., q.y*1.6, t*.2)); float a = smoothstep(.34,.72,n*.65+m*.5)*smoothstep(0.,26.,p.y-hh)*smoothstep(150.,95.,p.y)*smoothstep(225.,170.,abs(p.z)); gl_FragColor = vec4(mix(c*.55, c*1.35, m), a*k*.85*smoothstep(3.,26.,distance(p,cameraPosition)));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }); const g0 = new THREE.PlaneGeometry(460, 150, 76, 1); g0.rotateY(Math.PI / 2); for (const q of GATES) for (const x of [q.x0 + 4, q.x1 - 4]) { const g = g0.clone(), gp = g.attributes.position, gy = new Float32Array(gp.count); for (let i = 0; i < gp.count; i++) gy[i] = Math.max(0, groundAt(x, gp.getZ(i))); g.setAttribute('gy', new THREE.BufferAttribute(gy, 1)); const m = new THREE.Mesh(g, this.wallM); m.position.set(x, 75, 0); m.renderOrder = 4; this.add(m, x); } },
   // things that move or break
   dynamic() {
     COWS.forEach((c, i) => { c.b = makeBeast('cow', [0, 1, 0, 0, 1][i % 5], i % 2 === 1); c.m = c.b.g; c.sp = 0; this.add(c.m, c.x); }); Herd.init((m, x) => this.add(m, x));

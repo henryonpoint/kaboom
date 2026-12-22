@@ -56,7 +56,7 @@ const Sim = {
     const V = Vehicle, S = G.S;
     for (const b of this.blasts.slice()) { b.t -= dt; if (b.t <= 0) { this.blasts.splice(this.blasts.indexOf(b), 1); this.explode(b.x, b.y, b.z, b.p, 'barrel'); } }
     BARRELS.forEach((b, i) => { if (!b.gone && Math.abs(b.x - V.pos.x) < 7 && Math.abs(b.z - V.pos.z) < 7) { V.toLocal(_v.set(b.x, barrelY(b), b.z), _w); if (Math.abs(_w.x) < 2.3 && Math.abs(_w.z) < 5.2 && Math.abs(_w.y) < 2.6 && (V.vel.length() > 2.5 || b.sea)) this.popBarrel(i, 0.04); } });
-    if (this.toFell.length) { const tr = []; for (const t of this.toFell) if (fellTree(t)) tr.push(t.i); this.toFell.length = 0; if (tr.length) this.fx('timber', { tr }); }
+    if (this.toFell.length) { const tr = []; for (const t of this.toFell) if (fellTree(t)) tr.push(t.i); this.toFell.length = 0; if (tr.length) { this.fx('timber', { tr }); if (S.form === 'plane' && V.was) { V.body.velocity.set(V.was.v.x * 0.86, V.was.v.y * 0.86, V.was.v.z * 0.86); V.body.angularVelocity.set(V.was.w.x, V.was.w.y, V.was.w.z); } } } // wings go straight through trees
     for (const c of cargo.slice()) if (c.type === 'bomb' && c.fuse > 0 && !c.gone) {
       c.fuse -= dt; const b = c.body, p = b.position; let hit = c.fuse <= 0;
       if (c.hot && c.frame === 'w' && c.t > 0.12) { const g = groundAt(p.x, p.z, p.y + 1), w = waterAt(p.x, p.z, G.time); if (p.y < g + 0.45 || p.y < w + 0.2 || (c.bump > 1.5 && c.t > 0.2)) hit = true; for (const q of BARRELS) if (!q.gone && Math.hypot(q.x - p.x, barrelY(q) - p.y, q.z - p.z) < 1.6) hit = true; }
