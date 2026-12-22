@@ -61,7 +61,7 @@ const Vehicle = {
     if (wet) { const w = this.body.angularVelocity, k = 1 - 0.022 * this.inWater; w.x *= k; w.z *= k; w.y *= 1 - 0.012 * this.inWater; }
     return this.inWater;
   },
-  power() { const S = G.S; return (0.4 + 0.6 * S.hp / 100) * (S.fuel > 0 ? 1 : 0.22) * (S.hp <= 0 ? 0.3 : 1) * (S.stall > 0 ? 0 : 1); },
+  power() { const S = G.S; return (0.4 + 0.6 * S.hp / 100) * (S.fuel > 0 ? 1 : 0.22) * (S.hp <= 0 ? 0.3 : 1) * (S.stall > 0 ? 0 : 1) * (1 + 0.13 * S.up.eng); },
 
   step(dt) {
     const S = G.S, b = this.body; this.sync();
@@ -124,7 +124,7 @@ const CONTROLLERS = {
       V.steer = damp(V.steer, I.x * 0.4, 6, dt); const thr = clamp(I.thr, 0, 1); let pw = Math.min(1, V.power() + (S.fuel > 0 && S.stall <= 0 ? (100 - S.hp) * 0.003 : 0)) * Z.thrust * (Z.engineCut ? 0 : 1);
       if (S.cough > 0) pw *= 0.35;
       const T = MASS * 10.4 * thr * pw * (1 - vf / 64) * (wet ? 0.95 : 1); V.force(V.fwd.x * T, V.fwd.y * T, V.fwd.z * T, V3());
-      if (thr > 0.05) S.fuel = Math.max(0, S.fuel - dt * (0.3 + 1.35 * thr));
+      if (thr > 0.05) S.fuel = Math.max(0, S.fuel - dt * (0.12 + 0.5 * thr) * (1 - 0.22 * S.up.tank));
       V.wheels(dt, S, 0, I.brake || (thr < 0.05 ? 0.35 : 0), 1, 0);
       // wings
       const aoa = Math.atan2(-V.vel.dot(V.up), Math.max(1, vf)); let CL = clamp(0.5 + 4.2 * aoa, -0.5, 1.35); if (aoa > 0.38) CL = 0.55;

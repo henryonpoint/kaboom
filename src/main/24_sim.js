@@ -3,7 +3,7 @@
 const SEATS = [[-0.8, FLOOR, -2.85, 0], [0.8, FLOOR, -2.85, 0], [-1.1, FLOOR, -0.02, 0], [-1.1, FLOOR, -1.74, Math.PI]];
 const PROB_SPOTS = { fire: [[1.33, -0.1, 2.75], [1.36, 0.2, -0.35], [-1.5, 0.5, 0.95], [0.2, 1.1, 3.2], [-1.2, -0.2, 3.3]], leak: [[0.5, FLOOR, -1.9], [0.1, FLOOR, -0.5], [0.5, FLOOR, 0.9], [0.2, FLOOR, 2.2], [0.3, FLOOR, 3.6]] };
 const TF_TIME = 2.2;
-const newState = () => ({ form: 'rv', tf: null, hp: 100, fuel: 100, water: 0, health: 100, stam: 100, cp: 0, burgers: 3, coffee: 3, kits: 2, gate: 0, door: 1, probs: [], cake: 100, tips: 0, winch: { f: null, r: null }, anchor: false, gear: 1, auto: true, viol: 0, cruise: false, stall: 0, cough: 0, gust: 0, won: 0, t0: 0, rings: 0, octo: null, crew: 1, falls: 0, booms: 0, rub: 0 });
+const newState = () => ({ form: 'rv', tf: null, hp: 100, fuel: 100, water: 0, health: 100, stam: 100, cp: 0, burgers: 3, coffee: 3, kits: 2, gate: 0, door: 1, probs: [], cake: 100, tips: 0, winch: { f: null, r: null }, anchor: false, gear: 1, auto: true, viol: 0, cruise: false, stall: 0, cough: 0, gust: 0, won: 0, t0: 0, rings: 0, octo: null, crew: 1, falls: 0, booms: 0, rub: 0, up: { eng: 0, tank: 0, arm: 0, boom: 0 }, found: 0, gn: 0, shacks: 0, job: null, done: 0, sky: null, skyWon: 0 });
 const LINES = {
   start: "KaBoom Moving and Storage, this is Doreen. One cake. One grandma. She turns one hundred today. Do not drop it.",
   hub1: 'Tunnel cleared! That is Goose Lake ahead. Try the boat button before you get wet. Or after. I am not your mother.',
@@ -32,7 +32,7 @@ const Sim = {
   // ---------------------------------------------------------------- explosions
   // One function moves everything: the vehicle (off centre, so it tumbles), loose cargo, boulders, trees, barrels and crew.
   explode(x, y, z, pow = 1, why = 'bomb') {
-    const S = G.S, V = Vehicle, R = 11 * Math.sqrt(pow); S.booms++;
+    const S = G.S, V = Vehicle; if (why === 'bomb') pow *= 1 + 0.28 * S.up.boom; const R = 11 * Math.sqrt(pow); S.booms++; Side.blast(x, y, z, R);
     const push = (px, py, pz, k) => { _v.set(px - x, py - y, pz - z); const d = _v.length(), f = clamp(1 - d / R, 0, 1); if (f <= 0) return 0; _v.y += 1.6 + d * 0.25; _v.normalize().multiplyScalar(k * pow * f); return f; };
     let f = push(V.pos.x, V.pos.y, V.pos.z, 11);
     if (f) { const b = V.body; b.velocity.x += _v.x; b.velocity.y += _v.y; b.velocity.z += _v.z; _w.set(x - V.pos.x, 0, z - V.pos.z).normalize(); b.angularVelocity.x += -_w.z * f * pow * 1.5 + (Math.random() - 0.5) * f; b.angularVelocity.z += _w.x * f * pow * 1.5; b.angularVelocity.y += (Math.random() - 0.5) * 2 * f; this.damage(f * f * 20 * pow, 'blast'); if (f > 0.55 && Math.random() < 0.35 * this.crewScale()) this.addProblem('fire'); }
@@ -65,7 +65,7 @@ const Sim = {
     RUBBLE.forEach((r, i) => { if (!(S.rub & (1 << i)) && Math.abs(V.pos.x - r.x) < 75) { S.rub |= 1 << i; for (let k = 0; k < 7; k++) { const row = k < 4 ? 0 : 1, z = r.z + (row ? (k - 5) * 2.8 : (k - 1.5) * 2.75), x = r.x + (k % 2) * 0.8; makeCargo('rock', 'w', x, groundAt(x, z) + 1.4 + row * 2.4, z); } this.say('Rockslide on the road. Good news: you have bombs. Company policy is to use them.', 'rub' + i, 30); } });
   },
   wreck(why) { if (this.dead) return; this.dead = 2.4; const P = Vehicle.pos; this.explode(P.x, P.y - 0.5, P.z, 1.6, 'wreck'); G.S.cake = Math.max(5, G.S.cake - 6); this.fx('wreck', { s: why }); },
-  damage(n, why) { const S = G.S; if (S.won) return; const was = S.hp; S.hp = clamp(S.hp - n * (S.crew <= 1 ? 0.6 : 0.85), 0, 100); if (was > 0 && S.hp <= 0) this.say('Engine is toast. Somebody fix the engine box in the back!', 'dead', 10); else if (was > 35 && S.hp <= 35) this.say('It is making the bad noise. Engine box, back right.', 'low', 20); },
+  damage(n, why) { const S = G.S; if (S.won) return; const was = S.hp; S.hp = clamp(S.hp - n * (S.crew <= 1 ? 0.6 : 0.85) * (1 - 0.2 * S.up.arm), 0, 100); if (was > 0 && S.hp <= 0) this.say('Engine is toast. Somebody fix the engine box in the back!', 'dead', 10); else if (was > 35 && S.hp <= 35) this.say('It is making the bad noise. Engine box, back right.', 'low', 20); },
   addProblem(t) { const S = G.S, free = PROB_SPOTS[t].map((_, i) => i).filter((i) => !S.probs.some((p) => p.t === t && p.i === i)); if (!free.length || S.probs.length > 5) return; S.probs.push({ id: Math.random().toString(36).slice(2, 7), t, i: pick(free), v: 1 }); this.fx(t, {}); },
   // ---------------------------------------------------------------- transformation
   canFit(form) { // wings need elbow room
@@ -119,6 +119,7 @@ const Sim = {
       case 'cow': this.fx('cow', { i: o.i }); break;
       case 'lob': if (seat !== undefined || from === 'me' && this.bot) this.lob(from, o); break;
       case 'bomb': { if (cargo.filter((q) => q.type === 'bomb').length > 9) break; const P = this.holder(from); if (!P) break; for (const q of cargo) if (q.held === from) q.held = 0; const c = makeCargo('bomb', P.f, P.h[0], P.h[1], P.h[2]); c.held = from; this.fx('grab', { t: 'bomb' }); break; }
+      case 'buy': case 'toast': case 'gnome': case 'drop': Side.cmd(o); break;
       case 'reset': if (from === 'me' || seat === 0) this.wreck('Doreen is towing you back.'); break;
     }
   },
@@ -159,6 +160,7 @@ const Sim = {
   loadout(i) { const S = G.S, add = { 1: ['crate'], 2: ['ball', 'ball'], 3: ['chicken', 'chicken'], 4: ['barrel'] }[i] || []; for (const t of add) makeCargo(t, 'v', (Math.random() - 0.3) * 0.8, 0.3 + Math.random() * 0.4, 2.5 + Math.random()); S.burgers = Math.min(6, S.burgers + 2); S.coffee = Math.min(6, S.coffee + 2); S.kits = Math.min(4, S.kits + 1); S.fuel = 100; S.hp = Math.min(100, S.hp + 45); S.health = 100; S.stam = 100; },
   // ---------------------------------------------------------------- checkpoints and the anti skip rule
   stepProgress(dt) {
+    Side.edge(dt);
     const S = G.S, V = Vehicle, n = S.cp + 1, h = HUBS[n]; if (S.won) return;
     if (h && Math.abs(V.pos.x - h.x) < (h.r || 24) && Math.abs(V.pos.z - h.z) < 70 && !V.airborne && V.vel.length() < 30) {
       S.cp = n; this.loadout(n); this.fx('checkpoint', { i: n }); S.tips += Math.round(20 + S.cake * 0.8 + S.hp * 0.3);
@@ -166,9 +168,9 @@ const Sim = {
     }
     if (ZoneRules.skipped(S.cp, V.pos.x)) { this.skipT += dt; this.say('You flew past a stop! Every stop, in order. Turn around and land there.', 'skip', 9); if (this.skipT > 25) this.wreck('Skipped a delivery stop'); } else this.skipT = 0;
     if (V.pos.x > 314 && V.pos.x < 350 && V.pos.y < -2) this.wreck('That is why it is called Regret Ravine');
-    if (V.pos.y < -24 && !hasWater(V.pos.x)) this.wreck('You found the bottom of the Big Nope');
+    if (V.pos.y < -24 && !hasWater(V.pos.x, V.pos.z)) this.wreck('You found the bottom of the Big Nope');
     if (S.water >= 1) this.wreck(S.form === 'boat' ? 'Sunk! Bail faster next time.' : 'That form does not float. Boat button.');
-    if (Math.abs(V.pos.z) > 205) V.body.velocity.z -= Math.sign(V.pos.z) * dt * 12;
+    
   },
   stepHazards(dt) {
     const S = G.S, V = Vehicle, cs = this.crewScale(), x = V.pos.x; S.gust = damp(S.gust, 0, 0.5, dt); S.stall = Math.max(0, S.stall - dt); S.cough = Math.max(0, S.cough - dt); this.horn = Math.max(0, this.horn - dt);
@@ -208,7 +210,7 @@ const Sim = {
   tick(h) {
     const b = Vehicle.body; G.time += h; if (this.dead) { this.dead -= h; if (this.dead <= 0) { this.dead = 0; this.respawn(); } } this.driverInput(h); this.stepTransform(h); streamSolids(b.position);
     const v0 = { x: b.velocity.x, y: b.velocity.y, z: b.velocity.z }; Vehicle.step(h); phys.step(h); Vehicle.after(h, v0);
-    const g = Vehicle.gl; cabin.gravity.set(g.x, g.y, g.z); this.stepCargo(h); cabin.step(h); this.stepBlasts(h); for (const c of cargo) if (c.type === 'bomb') c.bump = 0; this.stepHazards(h); this.stepProgress(h);
+    const g = Vehicle.gl; cabin.gravity.set(g.x, g.y, g.z); this.stepCargo(h); cabin.step(h); this.stepBlasts(h); for (const c of cargo) if (c.type === 'bomb') c.bump = 0; this.stepHazards(h); this.stepProgress(h); Side.step(h);
   },
 };
 const cowX = (c) => c.x + Math.sin(G.time * 0.16 + c.ph) * 3, cowZ = (c) => c.z + Math.sin(G.time * 0.23 + c.ph * 2) * 5;

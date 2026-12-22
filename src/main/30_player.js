@@ -84,7 +84,9 @@ class Player {
   }
   // ---- what can I use from here?
   interactables() {
-    const S = G.S, L = []; if (this.f === 'w') { const d = Vehicle.toLocal(this.pos, V3()); if (Math.abs(d.x) < 4.2 && Math.abs(d.z) < 7 && Math.abs(d.y) < 4) L.push({ p: null, label: 'Climb in', go: () => this.climbIn() }); this.cargoTargets(L); return L; }
+    const S = G.S, L = []; if (this.f === 'w') { const d = Vehicle.toLocal(this.pos, V3()); if (Math.abs(d.x) < 4.2 && Math.abs(d.z) < 7 && Math.abs(d.y) < 4) L.push({ p: null, label: 'Climb in', go: () => this.climbIn() }); const P = this.pos, nr = (x, z, r) => Math.abs(P.x - x) < r && Math.abs(P.z - z) < r;
+      for (const c of COUNTERS) if (nr(c.x, c.z, 4)) L.push({ p: [c.x, c.y + 1.3, c.z], label: 'Shop', far: 4, go: () => UI.openView('shop') }); for (const f of FIRES) if (nr(f.x, f.z, 4)) L.push({ p: [f.x, f.y + 0.5, f.z], label: 'Toast a marshmallow', far: 4, go: () => act({ c: 'toast' }) }); GNOMES.forEach((g, i) => { if (!(S.gn & (1 << i)) && nr(g[0], g[1], 4)) L.push({ p: [g[0], g[2] + 0.7, g[1]], label: 'Pick up the gnome', far: 4, go: () => act({ c: 'gnome', i }) }); });
+      this.cargoTargets(L); return L; }
     if (this.seat >= 0) return [{ p: null, label: 'Stand up', go: () => this.stand() }];
     const it = (x, y, z, label, go, hold) => L.push({ p: [x, y, z], label, go, hold });
     if (this.pos.y > ROOF - 0.3) { it(-0.9, ROOF + 0.2, 1.75, 'Climb down the hatch', () => { this.pos.set(-0.4, FLOOR + 0.3, 1.8); }); return L; }
@@ -102,7 +104,7 @@ class Player {
   holding() { return cargo.find((c) => c.held && c.held === G.myKey()); }
   pickTarget() {
     const L = this.interactables(); if (!L.length) return null; const e = _w.set(this.pos.x, this.pos.y + EYE, this.pos.z).clone(), d = this.look(V3()); let best = null, bs = 0.72;
-    for (const i of L) { if (!i.p) { if (bs < 0.86) { best = best && bs > 0.8 ? best : i; } continue; } const v = V3(i.p[0] - e.x, i.p[1] - e.y, i.p[2] - e.z), r = v.length(); if (r > 2.5) continue; const s = v.dot(d) / r + 0.05 * (1 - r / 2.5); if (s > bs) { bs = s; best = i; } }
+    for (const i of L) { if (!i.p) { if (bs < 0.86) { best = best && bs > 0.8 ? best : i; } continue; } const v = V3(i.p[0] - e.x, i.p[1] - e.y, i.p[2] - e.z), r = v.length(); if (r > (i.far || 2.5)) continue; const s = v.dot(d) / r + 0.05 * (1 - r / 2.5); if (s > bs) { bs = s; best = i; } }
     return best;
   }
   use() { if (this.bonk > 0) return; const t = this.target; if (t && t.go) { t.go(); Snd.play('click'); } }

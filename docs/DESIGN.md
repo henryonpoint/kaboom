@@ -44,6 +44,12 @@ The plane flies freely over most of the map. Four storm gates cross the whole va
 
 On top of that every hub must be visited in order, on the ground. Fly past one and you have 25 seconds to turn around before Doreen tows you back.
 
+## 4b. The wild country
+
+The route runs through the middle of a map 5.2 km long and 2 km wide. Side roads, bridges and rivers lead to 25 places: a town, five more shops, three camps, a farm, a mine, a ghost town, a fun fair, a fishing village, a lighthouse, mesas with a rope bridge, an observatory, a dinosaur dig, a volcano. Storm gates are mountain ranges that cross the whole map.
+
+Things to do there: side jobs (park at a place, take the box to another, hurry for a bigger tip), discoveries, thirty hidden gnomes, four sky ring courses, stunt ramps that pay for distance, 28 condemned shacks to blow up, campfires that heal, and shops that sell upgrades. Press M for the map.
+
 ## 5. Slices
 
 1. Done: vehicle, RV form, walking crew, two player rooms.

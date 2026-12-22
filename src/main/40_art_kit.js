@@ -1,7 +1,7 @@
 // The look: painterly but grounded. Warm low sun, long soft shadows, wood, cloth, skin and sandstone, no ink lines.
 // Shapes are built from code; one shared material paints them. Every vertex carries a grain direction and a material id,
 // and the shader turns that into wood grain, carpet, skin, metal or rock in object space, so nothing needs a texture file.
-const QUAL = { low: { shadow: 1024, dpr: 1.25, grass: 900, far: 460, half: 34 }, medium: { shadow: 2048, dpr: 1.5, grass: 2200, far: 580, half: 42 }, high: { shadow: 4096, dpr: 2, grass: 4200, far: 720, half: 50 } };
+const QUAL = { low: { shadow: 1024, dpr: 1.25, grass: 900, far: 760, lod: 90, half: 34 }, medium: { shadow: 2048, dpr: 1.5, grass: 2200, far: 1100, lod: 170, half: 42 }, high: { shadow: 4096, dpr: 2, grass: 4200, far: 1700, lod: 240, half: 50 } };
 const Q = () => QUAL[Settings.quality] || QUAL.high;
 const PAINT = 0, WOOD = 1, CLOTH = 2, FLESH = 3, METAL = 4, STONE = 5, RUBBER = 6, HAIR = 7;
 const U = { time: { value: 0 }, wind: { value: 1 } };
@@ -43,16 +43,21 @@ const MAT = std(), GLASS = new THREE.MeshStandardMaterial({ color: 0xcfe4e6, tra
 const _c = new THREE.Color(), _m4 = new THREE.Matrix4(), _e = new THREE.Euler(), _hsl = {};
 // browns are wood and near black is rubber unless told otherwise
 const guess = (c) => { c.getHSL(_hsl, THREE.SRGBColorSpace); const h = _hsl.h * 360; if (_hsl.l < 0.2 && _hsl.s < 0.35) return RUBBER; return h > 14 && h < 42 && _hsl.s > 0.18 && _hsl.s < 0.62 && _hsl.l > 0.16 && _hsl.l < 0.68 ? WOOD : PAINT; };
+// every rounded box is the same template with its corners moved apart, which is far cheaper than building each one
+let RB = null; function roundBox(w, h, d, r) {
+  if (!RB) { const g = new RoundedBoxGeometry(2, 2, 2, 2, 0.5); RB = g.index ? g.toNonIndexed() : g; } const P = RB.attributes.position.array, N = RB.attributes.normal, n = P.length, o = new Float32Array(n), a = N.array, e = [w / 2 - r, h / 2 - r, d / 2 - r]; for (let i = 0; i < n; i++) o[i] = Math.sign(P[i]) * e[i % 3] + a[i] * r;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(o, 3)); g.setAttribute('normal', new THREE.BufferAttribute(a.slice(), 3)); g.userData.own = 1; return g;
+}
 class Kit {
   constructor() { this.g = []; this.id = null; }
   as(id) { this.id = id; return this; }
   add(g, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], dir) {
-    g = g.index ? g.toNonIndexed() : g.clone(); if (!dir) { g.computeBoundingBox(); const b = g.boundingBox.getSize(V3()); dir = b.x > b.y && b.x > b.z ? V3(1, 0, 0) : b.y > b.z ? V3(0, 1, 0) : V3(0, 0, 1); }
+    g = g.index ? g.toNonIndexed() : g.userData.own ? g : g.clone(); if (!dir) { g.computeBoundingBox(); const b = g.boundingBox.getSize(V3()); dir = b.x > b.y && b.x > b.z ? V3(1, 0, 0) : b.y > b.z ? V3(0, 1, 0) : V3(0, 0, 1); }
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.morphAttributes = {};
     const q = new THREE.Quaternion().setFromEuler(_e.set(...r)); _m4.compose(V3(...p), q, V3(...s)); g.applyMatrix4(_m4); const d = dir.clone().applyQuaternion(q), n = g.attributes.position.count, a = new Float32Array(n * 3), m = new Float32Array(n * 4), c = _c.set(color).clone(), id = this.id === null ? guess(c) : this.id;
     for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; m[i * 4] = d.x; m[i * 4 + 1] = d.y; m[i * 4 + 2] = d.z; m[i * 4 + 3] = id; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('mg', new THREE.BufferAttribute(m, 4)); g.clearGroups(); this.g.push(g); return this;
   }
-  box(w, h, d, color, p, r, rad = 0.05) { return this.add(new RoundedBoxGeometry(w, h, d, 2, Math.min(rad, w / 2.01, h / 2.01, d / 2.01)), color, p, r); }
+  box(w, h, d, color, p, r, rad = 0.05) { return this.add(roundBox(w, h, d, Math.min(rad, w / 2.01, h / 2.01, d / 2.01)), color, p, r); }
   sph(r, color, p, s, rot) { return this.add(new THREE.SphereGeometry(r, 20, 14), color, p, rot, s); }
   cyl(a, b, h, color, p, r, n = 18) { return this.add(new THREE.CylinderGeometry(a, b, h, n), color, p, r); }
   cap(r, h, color, p, rot, s) { return this.add(new THREE.CapsuleGeometry(r, h, 6, 14), color, p, rot, s); }

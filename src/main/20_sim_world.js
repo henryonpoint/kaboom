@@ -36,7 +36,13 @@ const TREES = [], ROCKS = [], COWS = [], ARCHES = [];
     if (y < 1.4 || (x > 1200 && x < 2160 && (Math.abs(z) < 34 || y < 10)) || d < 12) continue;
     TREES.push({ x, y, z, s: 0.7 + R() * 0.7, k: x > 3040 ? 1 : x > 2160 && x < 2540 ? 3 : R() < 0.5 ? 1 : 0, r: R() * TAU });
   }
-  for (const t of TREES) if (Math.abs(t.z - pathZ(t.x)) < 60) solidCyl(t.x, t.y - 1, t.z, 0.5 * t.s, 9 * t.s);
+  for (let i = TREES.length; i--;) { const t = TREES[i], q = roadAt(t.x, t.z); if (q && q.d < 11) TREES.splice(i, 1); }
+  for (let i = 0; i < 42000 && TREES.length < 10500; i++) { // the wild country: thick in patches, none on roads, rock or snow
+    const x = WORLD.x0 + R() * (3720 - WORLD.x0), z = (R() * 2 - 1) * (WORLD.z - 10), t = R(); if (inCore(x, z) || (x > 2640 && x < 3000 && t > 0.5)) continue; const y = groundAt(x, z); if (y < 1.6 || y > 118 + R() * 20 || R() > 0.6 + 0.95 * vnoise(x * 0.009, z * 0.009 + 5)) continue;
+    const q = roadAt(x, z); if ((q && q.d < q.r.half + 6) || placeAt(x, z, -2) || (x > 1340 && x < 2026 && (y < 10 || R() < 0.75)) || Math.hypot(groundAt(x + 4, z) - groundAt(x - 4, z), groundAt(x, z + 4) - groundAt(x, z - 4)) > 8.4) continue;
+    TREES.push({ x, y, z, s: 0.8 + R() * 0.85, k: x > 3000 || (y < 8 && R() < 0.5) ? 1 : x > 1160 && x < 2200 ? (R() < 0.5 ? 3 : 0) : R() < 0.74 || y > 45 ? 0 : 1, r: R() * TAU });
+  }
+  for (const t of TREES) if (Math.abs(t.z - pathZ(t.x)) < 60 || !inCore(t.x, t.z) || (roadAt(t.x, t.z) || { d: 99 }).d < 40) { solidCyl(t.x, t.y - 1, t.z, 0.5 * t.s, 9 * t.s); t.solid = SOLIDS[SOLIDS.length - 1]; t.solid.tree = t; }
   for (let i = 0; i < 60; i++) { // lake and river rocks
     const x = 720 + R() * 380, w = landRow(x)[1], z = pathZ(x) + (R() * 2 - 1) * (w - 4); if (Math.abs(z - pathZ(x)) < (w > 60 ? 13 : 8)) continue;
     ROCKS.push({ x, y: -0.6, z, r: 1.4 + R() * 2.4, k: 0 });
@@ -45,6 +51,8 @@ const TREES = [], ROCKS = [], COWS = [], ARCHES = [];
   for (let i = 0; i < 46; i++) { const x = 90 + R() * 380, s = R() < 0.5 ? -1 : 1, z = pathZ(x) + s * (7.5 + R() * 9); ROCKS.push({ x, y: groundAt(x, z), z, r: 0.6 + R() * 1.1, k: 0 }); }
   for (let i = 0; i < 330; i++) { // sandstone boulders along the valley sides
     const x = -100 + R() * 3330, w = landRow(x)[1], r = 1.6 + R() * R() * 6.5, s = R() < 0.5 ? -1 : 1, z = pathZ(x) + s * (r + 8 + R() * (w + 12)), y = groundAt(x, z); if (Math.abs(z) > 200 || y < 0.5 || (x > 478 && x < 612) || (x > 1210 && x < 2170) || (x > -20 && x < 60 && Math.abs(z) < 30) || (x > 308 && x < 354) || Math.hypot(groundAt(x + 3, z) - groundAt(x - 3, z), groundAt(x, z + 3) - groundAt(x, z - 3)) > 4.4) continue; ROCKS.push({ x, y: y - r * 0.2, z, r, k: 2 }); }
+  for (let i = ROCKS.length; i--;) { const r = ROCKS[i], q = roadAt(r.x, r.z); if (q && q.d < 6 + r.r) ROCKS.splice(i, 1); }
+  for (let i = 0; i < 520; i++) { const x = WORLD.x0 + 20 + R() * 4500, z = (R() * 2 - 1) * (WORLD.z - 20), r = 1.4 + R() * R() * 7, y = groundAt(x, z), q = roadAt(x, z); if (x > 4000 || inCore(x, z) || y < 1 || (x > 1340 && x < 2026 && y < 0) || (q && q.d < q.r.half + r + 4) || placeAt(x, z, r) || Math.hypot(groundAt(x + 4, z) - groundAt(x - 4, z), groundAt(x, z + 4) - groundAt(x, z - 4)) > 9) continue; ROCKS.push({ x, y: y - r * 0.2, z, r, k: 2 }); }
   for (const r of ROCKS) { solidSph(r.x, r.y, r.z, r.r * 0.92); r.solid = SOLIDS[SOLIDS.length - 1]; }
   for (const x of [150, 196, 286, 372, 428]) COWS.push({ x, z: pathZ(x) + (R() * 2 - 1) * 3, ph: R() * TAU, hit: 0 });
 })();
@@ -104,13 +112,13 @@ const BARRELS = []; (function () {
   for (let i = 0; i < 26; i++) { const x = 2196 + R() * 330, z = pathZ(x) + (R() < 0.5 ? -1 : 1) * (4.8 + R() * 6); if (x > 2350 && x < 2400) continue; add(x, z); if (R() < 0.7) add(x + 1.4, z - 1.1); }
   for (let i = 0; i < 9; i++) { const x = 745 + R() * 170; add(x, (R() * 2 - 1) * 46, 0); } for (const x of [957, 1020, 1052, 1088]) add(x, pathZ(x) + (R() * 2 - 1) * 9, 0);
   for (let i = 0; i < 26; i++) { const x = 2670 + R() * 330; add(x, (R() * 2 - 1) * 48, 0); }
+  for (const [k, n, r0] of [['mine', 9, 0.55], ['ghost', 10, 0.3], ['field', 6, 0.7], ['farm', 5, 0.75], ['diner', 4, 0.8], ['bones', 5, 0.8], ['wreck', 5, 0.5], ['fair', 4, 0.85], ['volcano', 5, 0.7], ['store', 3, 0.85], ['camp', 2, 0.9]]) for (const p of PLACES.filter((q) => q.k === k)) for (let i = 0; i < n; i++) { const a = R() * TAU, r = p.r * (r0 + R() * (0.98 - r0)), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, q = roadAt(x, z); if (q && q.d < 6) continue; add(x, z); if (R() < 0.4) add(x + 1.4, z + 0.9); }
   for (const b of BARRELS) if (!b.sea) b.y = groundAt(b.x, b.z);
 })();
 const barrelY = (b) => (b.sea ? waterAt(b.x, b.z, G.time) - 0.1 : b.y + 0.7);
 // ---- rockslides across the road: bomb them (or be very patient)
 const RUBBLE = [{ x: 484, z: 0 }, { x: 2322, z: pathZ(2322) }];
 TREES.forEach((t, i) => { t.i = i; });
-for (const s of SOLIDS) if (s.t === 'cyl') { const t = TREES.find((q) => q.x === s.x && q.z === s.z); if (t) { t.solid = s; s.tree = t; } }
 ROCKS.forEach((r, i) => { r.i = i; });
 // trees and rocks both: take the solid out of the world, once
 function fellTree(t) { if (t.down) return false; t.down = 1; const s = t.solid; if (s) { if (_active.has(s)) { phys.removeBody(s.body); _active.delete(s); } const i = SOLIDS.indexOf(s); if (i >= 0) SOLIDS.splice(i, 1); } return true; }

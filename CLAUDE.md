@@ -9,6 +9,7 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 - The plane must never be able to skip the map. After touching terrain, zones, hubs or flight, run `node tools/simtest.mjs plane` (every leg but the canyon must say blocked) and `node tools/simtest.mjs full` (must say FINISHED).
 - Planes fly freely except through the four `GATES` in `12_zones.js` (ridge, goose canyon, magnets, waterspouts). A gate pushes back anything in plane form, and anything of any form well above the real route.
 - The crew are round and chubby (Henry asked for this). Animals are realistic, sculpted in `45_animals.js`; do not go back to simple spheres.
+- The wild country around the route is in `11_wild.js` (peaks, lakes, rivers, roads, PLACES), `21_places.js` (what stands where, solids included), `25_things.js` (jobs, shop, gnomes, sky courses) and `45z_wild_art.js` (models). The delivery route itself must stay as it is. Lists that travel by index over the network (trees, barrels, shacks, gnomes) must be the same on every quality setting.
 - Runtime dependencies: three 0.180.0 and cannon-es 0.20.0 from jsdelivr. Everything else is generated in code.
 - `src/main/60_net_transport.js` comes from BlockfrontX. Fix bugs in both.
 - Original characters only. No blood: people get bonked and see stars, cows bounce.

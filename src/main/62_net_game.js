@@ -22,7 +22,7 @@ G.net = {
     NET.on('msg:' + NM.CMD, (from, r) => { if (NET.isHost && G.mode === 'play') { const o = r.json(); if (o.c === 'lob' && !Number.isFinite(o.x + o.y + o.z)) return; Sim.cmd(from, o); } });
     NET.on('msg:' + NM.STATE, (from, r) => { if (!NET.isHost && from === NET.hostId) { G.S = r.json(); if (G.mode !== 'play') Game.begin(false); } });
     NET.on('msg:' + NM.FX, (from, r) => { if (!NET.isHost && from === NET.hostId) FX.play(r.json()); });
-    NET.on('msg:' + NM.WORLD, (from, r) => { if (!NET.isHost && from === NET.hostId) { const o = r.json(); o.b.forEach((i) => { if (BARRELS[i]) BARRELS[i].gone = 1; }); Art.refreshBroken(o.t, o.k); } });
+    NET.on('msg:' + NM.WORLD, (from, r) => { if (!NET.isHost && from === NET.hostId) { const o = r.json(); o.b.forEach((i) => { if (BARRELS[i]) BARRELS[i].gone = 1; }); Art.refreshBroken(o.t, o.k); (o.s || []).forEach((i) => Wild.shack(i)); } });
     NET.on('msg:' + NM.START, () => { if (!NET.isHost) { Art.resetBroken(); Game.begin(false); } });
     NET.on('msg:' + NM.SAY, (from, r) => { const nid = r.u8(), t = r.str(); this.heard(nid, t); });
     NET.on('chat', (m) => { const p = NET.peers.get(m.id); if (p && m.id !== NET.myId) this.heard(p.netId, m.text); });
@@ -32,7 +32,7 @@ G.net = {
     NET.on('left', () => { G.players.clear(); });
     NET.on('roster', () => UI.renderRoom());
   },
-  welcome(id) { const o = { to: id, reliable: true }; NET.send(NM.START, new NetW().u8(1), o); NET.send(NM.STATE, new NetW().json(G.S), o); NET.send(NM.WORLD, new NetW().json({ b: BARRELS.map((b, i) => (b.gone ? i : -1)).filter((i) => i >= 0), t: TREES.filter((t) => t.down).map((t) => t.i).slice(-900), k: ROCKS.filter((t) => t.down).map((t) => t.i) }), o); },
+  welcome(id) { const o = { to: id, reliable: true }; NET.send(NM.START, new NetW().u8(1), o); NET.send(NM.STATE, new NetW().json(G.S), o); NET.send(NM.WORLD, new NetW().json({ b: BARRELS.map((b, i) => (b.gone ? i : -1)).filter((i) => i >= 0), t: TREES.filter((t) => t.down).map((t) => t.i).slice(-900), k: ROCKS.filter((t) => t.down).map((t) => t.i), s: SHACKS.map((t, i) => (t.gone ? i : -1)).filter((i) => i >= 0) }), o); },
   // the old host left: carry on from the last snapshot
   takeOver() { this.hosting = true; const b = Vehicle.body; b.position.set(Vehicle.pos.x, Vehicle.pos.y, Vehicle.pos.z); b.quaternion.set(Vehicle.q.x, Vehicle.q.y, Vehicle.q.z, Vehicle.q.w); b.velocity.set(Vehicle.vel.x, Vehicle.vel.y, Vehicle.vel.z); b.angularVelocity.set(0, 0, 0); Vehicle.setWing(G.S.form === 'plane'); Sim.seatOf.clear(); if (G.me.seat >= 0) Sim.seatOf.set('me', G.me.seat); for (const c of cargo) { c.held = 0; c.body.velocity.set(0, 0, 0); } nextCargo = Math.max(1, ...cargo.map((c) => c.id + 1)); UI.toast('You are the host now. Keep driving!'); },
   sendCmd(o) { NET.send(NM.CMD, new NetW().json(o), { to: 'host', reliable: true }); },

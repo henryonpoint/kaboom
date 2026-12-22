@@ -16,6 +16,7 @@ Networking is the BlockfrontX system: public relays introduce the players, then 
 
 | Where | Keys |
 | --- | --- |
+| Anywhere | M map |
 | Anywhere aboard | 1 RV, 2 plane, 3 boat. E use (hold to fix). T talk. 5 to 8 quick shouts. Esc menu |
 | On foot | WASD, mouse, Space jump, Shift run, click to grab, throw or shove, F shove, R (hold) return to the vehicle |
 | Any seat | Click fires a bomb from the roof launcher. V changes view |

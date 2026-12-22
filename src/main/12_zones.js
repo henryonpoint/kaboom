@@ -14,7 +14,7 @@ const GATES = [
   { id: 'ocean', x0: 2690, x1: 2956, why: 'Waterspouts, wall to wall. Nobody flies through that. Boat.', fly: 'WATERSPOUTS OFFSHORE. Boats only.' },
 ];
 const gateAt = (x) => GATES.find((g) => x > g.x0 && x < g.x1) || null, gateAhead = (x, vx) => GATES.find((g) => (vx >= 0 ? x < g.x0 && x > g.x0 - 130 : x > g.x1 && x < g.x1 + 130)) || null;
-const LANE = { half: 165, top: 125 };
+const LANE = { half: WORLD.z - 40, top: 235 };
 const zoneAt = (x) => { for (const z of ZONES) if (x < z.x1) return z; return ZONES[ZONES.length - 1]; };
 const ZoneRules = {
   side: -1, // which side of the current gate the plane came from
@@ -23,7 +23,7 @@ const ZoneRules = {
     const zone = zoneAt(v.x), gate = gateAt(v.x), r = { thrust: 1, lift: 1, down: 0, turb: 0, dmg: 0, push: 0, zone, gate, engineCut: false, forbidden: false, viol: v.viol };
     if (!gate) { const n = GATES.reduce((a, g) => (Math.abs(v.x - (g.x0 + g.x1) / 2) < Math.abs(v.x - (a.x0 + a.x1) / 2) ? g : a)); this.side = v.x < (n.x0 + n.x1) / 2 ? -1 : 1; }
     // changing shape in mid air does not get you through either, and nor does landing on top and driving over
-    const high = gate && v.y - Math.max(0, groundAt(v.x, pathZ(v.x), 0)) > 16; // well above the real route, on the ground or not
+    const high = gate && ((Math.abs(v.z) > 200 && gate.id !== 'ocean') || v.y - Math.max(0, groundAt(v.x, pathZ(v.x), 0)) > 16); // well above the real route, on the ground or not
     // a plane is caught on the ground and on the water too
     if (v.form !== 'plane' ? !high : !gate && !v.airborne) { r.viol = Math.max(0, v.viol - dt * 0.6); return r; }
     if (gate) { r.forbidden = true; r.viol = Math.min(1.2, v.viol + dt * 0.55); r.push = this.side * (9 + 34 * r.viol); r.turb = 0.35 + r.viol * 0.7; r.down = 2.2 * r.viol; r.dmg = r.viol > 0.5 ? 1.4 : 0; }
