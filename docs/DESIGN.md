@@ -1,0 +1,57 @@
+# KaBoom! design
+
+## 1. Architecture
+
+The host runs all rules. Everyone else sends what they press and draws what the host says.
+
+- **One state object** (`G.S`): form, transformation in progress, damage, fuel, water, fires and leaks, checkpoint. It is plain JSON, so it is sent as is, and a new host can carry on from it.
+- **One vehicle body** in the physics world. Each form is a controller in `CONTROLLERS` that is swapped in when the transformation lands. Damage, water and cargo belong to the vehicle, so they carry across forms.
+- **Two physics worlds.** The outside world holds the vehicle and scenery. The cabin is its own small world whose gravity is the felt gravity inside the vehicle: tilts, bumps, blasts and free fall all come from that one vector. That is why people and cake slide around without jitter at any speed. Things move between worlds when they fall out.
+- **Restrictions are data.** `ZONES` plus `ZoneRules.evaluate()` take the vehicle's state and return thrust, lift, downdraft, turbulence and damage. The physical gates are built into the terrain table.
+
+## 2. Stack
+
+three.js 0.180 for drawing, cannon-es 0.20 for rigid bodies, custom code for tyres, wings and buoyancy (steadier than general purpose vehicle classes), and the BlockfrontX room network (public MQTT relays for introductions, then WebRTC, star around the host, host handover). GitHub Pages hosts one HTML file.
+
+## 3. Modules
+
+| File | Job |
+| --- | --- |
+| `10_terrain` | The map as one table: heights, water, mud, hubs, rings |
+| `12_zones` | Airspace rules and the no skipping rule |
+| `20_sim_world` | Solid scenery, cabin world, cargo, barrels, boulders |
+| `22_vehicle` | Rigid body, form controllers, winches, felt gravity |
+| `24_sim` | Transformation, explosions, damage, hazards, checkpoints, crew commands |
+| `30_player` | First person crew, walking in a moving vehicle, interaction |
+| `40` to `48` | Toon shading, world, vehicle morph, crew, effects, sound |
+| `60`, `62` | Room network, snapshots, joining late, host handover |
+| `70`, `90` | Menus, touch, camera, boot |
+
+## 4. Why a plane cannot skip the map
+
+| Leg | Wants | What stops a plane |
+| --- | --- | --- |
+| Tallpine Woods | RV | Weak thrust, then turbulence, damage, dead engines |
+| Squeeze Ridge | RV | An 84 m ridge under a storm, and a tunnel narrower than the wings. Rockslide: bomb it |
+| Goose Lake and river | Boat | Geese, low stone arches, a waterfall that drowns engines |
+| The Big Nope | Plane | This one is the sky lane. Fuel is short, so fly the rings. Bounds left, right and up |
+| Magnet Mile, Slip Hill | RV | Magnets, a low bridge, a second rockslide, and mud that needs the winch |
+| Bad Mood Ocean | Boat | Waterspouts, mines, and something with tentacles |
+
+On top of that every hub must be visited in order, on the ground. Fly past one and Doreen tows you back.
+
+## 5. Slices
+
+1. Done: vehicle, RV form, walking crew, two player rooms.
+2. Done: transformation, zones, plane and boat.
+3. Done: full map, cargo, disasters, explosions, finish.
+4. Next candidates: live voice by distance, side deliveries, vehicle paint, a harder "two cakes" run.
+
+## 6. Moments to try
+
+- Transform to a boat in mid air over the lake. It counts as landing.
+- Copilot bombs the rockslide while the driver is still accelerating.
+- Two people press different form buttons at once.
+- Open the back door on takeoff with bowling balls aboard.
+- Bomb jump the RV up Slip Hill instead of using the winch.
+- Everybody honks at the octopus. Nobody is steering.

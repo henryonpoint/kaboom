@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KaBoom!</title>
+<meta name="claude:search" content="KaBoom! is a cartoon 3D co-op driving game for one to four players. The crew shares one janky vehicle that transforms between an RV, a plane and a boat to deliver a birthday cake across one long map, with a roof bomb launcher, exploding barrels and slapstick physics. First person and chase views, keyboard and touch.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#f0553f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<style>
+/*__STYLE__*/
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <div id="strip"></div><div id="cross"></div><div id="prompt"></div><div id="radio"><b>Doreen</b><span></span></div><div id="chat"></div><div id="banner"></div><div id="toast"></div><div id="keys"></div>
+</div>
+<div id="touch"><div id="stick"><i></i></div><div id="tb"></div><div id="tforms"></div></div>
+<div id="menu"><div id="load"><h1>KaBoom!</h1><p>Packing explosives next to the cake...</p></div></div>
+<script type="module">
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+/*__MAIN__*/
+</script>
+</body>
+</html>

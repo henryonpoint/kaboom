@@ -1,0 +1,1 @@
+{ "name": "kaboom", "private": true, "type": "module", "scripts": { "build": "node build.mjs", "test": "python3 tools/test.py" } }

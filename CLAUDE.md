@@ -1,0 +1,23 @@
+# KaBoom!: working notes for Claude
+
+A cartoon co-op game: one shared vehicle that transforms between RV, plane and boat, on one map, with explosive physics. Design: `docs/DESIGN.md`.
+
+## Standing rules
+
+- No em dashes or double dashes in replies, docs, UI text or comments. Plain language.
+- UI font is Fredoka. No blocky, condensed or typewriter fonts.
+- The plane must never be able to skip the map. After touching terrain, zones, hubs or flight, run `node tools/simtest.mjs plane` (every leg but the canyon must say blocked) and `node tools/simtest.mjs full` (must say FINISHED).
+- Runtime dependencies: three 0.180.0 and cannon-es 0.20.0 from jsdelivr. Everything else is generated in code.
+- `src/main/60_net_transport.js` comes from BlockfrontX. Fix bugs in both.
+- Original characters only. No blood: people get bonked and see stars, cows bounce.
+
+## Layout
+
+`src/main/NN_name.js` files are joined in name order into one module (shared scope) by `node build.mjs`, which writes `index.html`. `gh-pages` holds the built page.
+
+## Testing
+
+- `tools/simtest.mjs full|plane|forms [hub] [-v]`: real physics and rules in Node, no picture. Fast.
+- `tools/nettest.py`: two players in two tabs over the room code.
+- `tools/t.py`: helpers for headless screenshots (`step`, `shot`). `KB_LIB` points at a node_modules with three and cannon-es. No GPU in the cloud container, so never judge frame rate there.
+- URL options: `?auto&cp=2` starts at hub 2, `?q=low|medium|high`, `?net=local` plays between tabs, `?relay=ws://host:port` uses `relay.mjs`.
