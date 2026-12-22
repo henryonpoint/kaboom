@@ -26,4 +26,4 @@ Networking is the BlockfrontX system: public relays introduce the players, then 
 
 ## For developers
 
-Read `docs/DESIGN.md`. Sources are in `src/`; `node build.mjs` writes `index.html`. Publish by copying `index.html` to the `gh-pages` branch.
+Read `docs/DESIGN.md`. Sources are in `src/`; `node build.mjs` writes `index.html`. GitHub Pages serves the `main` branch, so pushing it publishes the game.

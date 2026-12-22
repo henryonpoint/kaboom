@@ -13,7 +13,7 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 
 ## Layout
 
-`src/main/NN_name.js` files are joined in name order into one module (shared scope) by `node build.mjs`, which writes `index.html`. `gh-pages` holds the built page.
+`src/main/NN_name.js` files are joined in name order into one module (shared scope) by `node build.mjs`, which writes `index.html`. GitHub Pages serves `main`, so pushing a fresh `index.html` to `main` publishes it.
 
 ## Testing
 
