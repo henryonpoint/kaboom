@@ -8,7 +8,7 @@ G.isHost = () => !NET.active || NET.isHost;
 const overlap = (p, b, r = P_R) => p.x > b[0] - b[3] - r && p.x < b[0] + b[3] + r && p.z > b[2] - b[5] - r && p.z < b[2] + b[5] + r && p.y < b[1] + b[4] && p.y + P_H > b[1] - b[4];
 
 class Player {
-  constructor() { this.f = 'v'; this.pos = V3(0.2, FLOOR, 0.8); this.vel = V3(); this.yaw = 0; this.pitch = -0.05; this.seat = -1; this.bonk = 0; this.air = 0; this.hold = null; this.drive = { x: 0, y: 0, up: 0, brake: 0 }; this.move = { x: 0, y: 0 }; this.push = { x: 0, y: 0 }; this.eye = V3(); this.bob = 0; this.roll = 0; this.shake = 0; this.cam = 'first'; this.orbit = { x: 0, y: 0.1 }; this.camPos = V3(); this.target = null; this.holdT = 0; this.ret = 0; this.emoT = 0; this.stamT = 0; }
+  constructor() { this.f = 'v'; this.pos = V3(0.2, FLOOR, 0.8); this.vel = V3(); this.yaw = 0; this.pitch = -0.05; this.seat = -1; this.bonk = 0; this.air = 0; this.hold = null; this.drive = { x: 0, y: 0, up: 0, brake: 0 }; this.thr = 0; this.move = { x: 0, y: 0 }; this.push = { x: 0, y: 0 }; this.eye = V3(); this.bob = 0; this.roll = 0; this.shake = 0; this.cam = 'first'; this.orbit = { x: 0, y: 0.1 }; this.camPos = V3(); this.target = null; this.holdT = 0; this.ret = 0; this.emoT = 0; this.stamT = 0; }
   aboard() { return this.f === 'v'; }
   // ---- frames
   toW() { if (this.f === 'w') return; const V = Vehicle, p = V.toWorld(this.pos, V3()), v = this.vel.clone().applyQuaternion(V.q); v.add(V.vel); this.pos.copy(p); this.vel.copy(v); this.yaw = this.worldYaw(); this.f = 'w'; }
@@ -30,18 +30,18 @@ class Player {
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 1.8);
     this.roll += dt * (this.bonk > 0 ? 9 : 0); if (this.bonk > 0) { this.bonk -= dt; if (this.bonk <= 0) this.roll = 0; }
     this.readInput(dt);
-    if (this.seat >= 0) { this.pos.set(...SEATS[this.seat].slice(0, 3)); this.vel.set(0, 0, 0); } else if (this.f === 'v') this.stepV(dt); else this.stepW(dt);
+    if (this.seat !== 0) this.lastForm = ''; if (this.seat >= 0) { this.pos.set(...SEATS[this.seat].slice(0, 3)); this.vel.set(0, 0, 0); } else if (this.f === 'v') this.stepV(dt); else this.stepW(dt);
     if (Keys.has('KeyR') && this.f === 'w') { this.ret += dt; if (this.ret > 1.1) { this.ret = 0; this.climbIn(); FX.play({ k: 'yoink' }); } } else this.ret = 0;
     if (this.f === 'w') { const d = this.pos.distanceTo(Vehicle.pos); if (d > 150 || this.pos.y < -40) { this.climbIn(); FX.play({ k: 'yoink' }); } }
   }
-  readInput() {
+  readInput(dt) {
     const k = (a) => (Keys.has(a) ? 1 : 0), T = Touch.stick, D = this.drive, on = !UI.blocking();
     let mx = on ? k('KeyD') - k('KeyA') + T.x : 0, my = on ? k('KeyW') - k('KeyS') + T.y : 0; const ax = on ? k('ArrowRight') - k('ArrowLeft') : 0, ay = on ? k('ArrowUp') - k('ArrowDown') : 0;
     this.push.x = mx + ax; this.push.y = my + ay; D.x = D.y = D.up = D.brake = 0; this.move.x = this.move.y = 0;
     if (this.seat === 0) {
       D.x = clamp(mx + ax, -1, 1);
-      if (G.S.form === 'plane') { D.up = clamp(-ay + (on ? k('Space') - k('ShiftLeft') : 0) - (T.on ? T.y : 0), -1, 1); D.y = clamp(my - (T.on ? T.y : 0) + Touch.gas, -1, 1); if (IS_TOUCH && !Touch.gas) D.y = Touch.autoGas ? 1 : -0.6; } // down arrow or Space lifts the nose
-      else { D.y = clamp(my + ay, -1, 1); D.brake = on && k('Space') ? 1 : 0; }
+      if (G.S.form === 'plane') { D.up = clamp(-ay + (on ? k('Space') - k('ShiftLeft') : 0) - (T.on ? T.y : 0), -1, 1); const w = my - (T.on ? T.y : 0); if (this.lastForm !== 'plane') this.thr = Vehicle.in.thr; if (w) this.thr = clamp(this.thr + w * dt * 0.7, 0, 1); D.thr = this.thr; D.brake = this.thr < 0.02 && w < 0 ? 1 : 0; } // down arrow or Space lifts the nose
+      else { D.thr = undefined; D.y = clamp(my + ay, -1, 1); D.brake = on && k('Space') ? 1 : 0; } this.lastForm = G.S.form;
     } else if (this.seat < 0) { mx = clamp(mx + ax, -1, 1); my = clamp(my + ay, -1, 1); const L = Math.hypot(mx, my); if (L > 1) { mx /= L; my /= L; } this.move.x = mx; this.move.y = my; }
   }
   walk(dt, grounded, gx = 0, gz = 0) {

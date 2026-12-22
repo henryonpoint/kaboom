@@ -7,7 +7,7 @@ const newState = () => ({ form: 'rv', tf: null, hp: 100, fuel: 100, water: 0, he
 const LINES = {
   start: "KaBoom Moving and Storage, this is Doreen. One cake. One grandma. She turns one hundred today. Do not drop it.",
   hub1: 'Tunnel cleared! That is Goose Lake ahead. Try the boat button before you get wet. Or after. I am not your mother.',
-  hub2: 'Nice paddling. Runway ahead, then the Big Nope. No bridge, no road, no refunds. Planes only. I loaded some bowling balls.',
+  hub2: 'Nice paddling. Runway ahead, then the Big Nope. No bridge, no road, no refunds. You will need wings. I loaded some bowling balls.',
   hub3: 'You landed! On purpose! Magnet Mile is next, so pack the wings away. I put chickens in the back. Do not ask.',
   hub4: 'Barnacle Harbor! Last stretch is ocean. Something big lives out there and it hates honking. Also: spicy barrel. Be gentle.',
   win: 'You made it! Grandma is crying. Happy crying, I think. The cake is... well, it is technically still a cake.',
@@ -88,8 +88,8 @@ const Sim = {
     if (tf.bad && was < tf.dur * 0.55 && tf.t >= tf.dur * 0.55) { S.tf = null; S.stall = 1.2; this.damage(4); if (tf.bad === 1) this.addProblem('fire'); this.fx('jam', { s: tf.bad === 2 ? 'Not enough elbow room for wings here.' : 'Transformation failed. Something fell off.' }); return; }
     if (tf.t >= tf.dur) {
       const V = Vehicle; S.form = tf.to; S.tf = null; V.setWing(S.form === 'plane'); S.gear = 1; S.anchor = false; S.winch = { f: null, r: null };
-      if (S.form === 'plane') V.in.thr = 0; if (!V.airborne) V.body.velocity.y += 2.2; this.fx('morphed', { f: S.form });
-      const z = zoneAt(V.pos.x); if (S.form === 'plane' && !z.lane && z.id !== 'home') this.say(z.why, 'plane' + z.id, 25);
+      if (S.form === 'plane') V.in.thr = V.airborne ? 0.8 : 0; if (!V.airborne) V.body.velocity.y += 2.2; this.fx('morphed', { f: S.form });
+      const z = gateAt(V.pos.x); if (S.form === 'plane') { if (z) this.say(z.why, 'plane' + z.id, 25); else if (!V.airborne) this.say('Wings out! Throttle up, pick up some speed, then lift the nose.', 'takeoff', 60); }
     }
   },
   shift(d, auto) { const S = G.S, g = clamp(S.gear + d, 1, 4); if (!auto) S.auto = false; if (g === S.gear) return; S.gear = g; Vehicle.shift = 0.32; this.fx('gear', {}); },
@@ -164,7 +164,7 @@ const Sim = {
       S.cp = n; this.loadout(n); this.fx('checkpoint', { i: n }); S.tips += Math.round(20 + S.cake * 0.8 + S.hp * 0.3);
       if (n === HUBS.length - 1) { S.won = G.time - S.t0; this.say(LINES.win); this.fx('win', {}); } else this.say(LINES['hub' + n]);
     }
-    if (ZoneRules.skipped(S.cp, V.pos.x)) { this.skipT += dt; this.say('You skipped a stop! Contract says every stop, in order. Hold on.', 'skip', 8); if (this.skipT > 4) this.wreck('Skipped a delivery stop'); } else this.skipT = 0;
+    if (ZoneRules.skipped(S.cp, V.pos.x)) { this.skipT += dt; this.say('You flew past a stop! Every stop, in order. Turn around and land there.', 'skip', 9); if (this.skipT > 25) this.wreck('Skipped a delivery stop'); } else this.skipT = 0;
     if (V.pos.x > 314 && V.pos.x < 350 && V.pos.y < -2) this.wreck('That is why it is called Regret Ravine');
     if (V.pos.y < -24 && !hasWater(V.pos.x)) this.wreck('You found the bottom of the Big Nope');
     if (S.water >= 1) this.wreck(S.form === 'boat' ? 'Sunk! Bail faster next time.' : 'That form does not float. Boat button.');
@@ -173,14 +173,15 @@ const Sim = {
   stepHazards(dt) {
     const S = G.S, V = Vehicle, cs = this.crewScale(), x = V.pos.x; S.gust = damp(S.gust, 0, 0.5, dt); S.stall = Math.max(0, S.stall - dt); S.cough = Math.max(0, S.cough - dt); this.horn = Math.max(0, this.horn - dt);
     const fires = S.probs.filter((p) => p.t === 'fire').length; if (fires) { S.hp = Math.max(0, S.hp - dt * 0.7 * fires * cs); S.health = Math.max(12, S.health - dt * 0.8 * fires * cs); if (S.water > 0.5) S.probs = S.probs.filter((p) => p.t !== 'fire' || Math.random() > dt); }
-    S.stam = Math.min(100, S.stam + dt * 2.2);
+    S.stam = Math.min(100, S.stam + dt * 2.2); if (!V.airborne && V.vel.length() < 3) S.fuel = Math.min(100, S.fuel + dt * 2.5); // parked: the generator tops up the tank
     if (S.form === 'plane' && V.airborne) {
       if (Math.random() < dt * 0.05) { S.cough = 1.1; this.fx('cough', {}); } if (Math.random() < dt * 0.06 * cs) this.addProblem('fire'); if (Math.random() < dt * 0.14) { S.gust = 0.5 + Math.random() * 0.8; V.body.velocity.y += (Math.random() - 0.6) * 4; this.fx('gust', {}); }
-      if (V.zone.forbidden) { this.say(V.zone.zone.why, 'zone', 9); if (S.viol > 0.4 && Math.random() < dt * 1.6) { this.fx('strike', { z: V.zone.zone.id }); V.body.velocity.y -= 1.5; if (Math.random() < 0.3 * cs) this.addProblem('fire'); } }
+      const ga = !V.zone.gate && gateAhead(x, V.vel.x); if (ga) this.say(ga.why, 'ahead' + ga.id, 30);
+      if (V.zone.forbidden) { this.say(V.zone.gate.why, 'zone', 9); if (S.viol > 0.4 && Math.random() < dt * 1.6) { this.fx('strike', { z: V.zone.gate.id }); if (Math.random() < 0.3 * cs) this.addProblem('fire'); } }
       RINGS.forEach((r, i) => { if (!(S.rings & (1 << i)) && Math.hypot(x - r[0], V.pos.y - r[1], V.pos.z - r[2]) < 10) { S.rings |= 1 << i; S.fuel = Math.min(100, S.fuel + 7); this.fx('ring', { i }); } });
       if (S.fuel <= 0) this.say('Out of fuel. This is now a glider. Badly.', 'fuel', 12);
     } else if (S.cp < 3 && S.form !== 'plane' && x < 1300) S.rings = 0;
-    if (Math.abs(x - FALLS_X) < 5 && V.pos.y < 14) { S.water = Math.min(0.92, S.water + dt * 0.1); if (S.form === 'plane') { S.stall = 2.5; S.viol = 1; } S.probs = S.probs.filter((p) => p.t !== 'fire'); if (Math.random() < dt * 5) this.fx('splash', {}); }
+    if (Math.abs(x - FALLS_X) < 5 && V.pos.y < 14) { S.water = Math.min(0.92, S.water + dt * 0.1); if (S.form === 'plane') S.stall = 1.5; S.probs = S.probs.filter((p) => p.t !== 'fire'); if (Math.random() < dt * 5) this.fx('splash', {}); }
     if (S.form === 'boat' && V.inWater && Math.random() < dt * 0.045 * cs * (waterAmp(x) > 0.8 ? 2 : 1)) this.addProblem('leak');
     LOGS.forEach((l) => { if (!V.airborne && Math.abs(x - l.x) < 3.4 && Math.abs(V.pos.z - l.z) < 4.6 && Math.abs(V.speed) > 3 && G.time - (l.t || 0) > 2) { l.t = G.time; V.body.velocity.y += 2 + Math.abs(V.speed) * 0.09; V.body.angularVelocity.z += (Math.random() - 0.5) * 0.7; this.fx('log', {}); } });
     COWS.forEach((c, i) => { if (!c.hit && Math.hypot(cowX(c) - x, cowZ(c) - V.pos.z) < 3.6 && Math.abs(V.speed) > 2 && V.pos.y < groundAt(x, V.pos.z) + 4) { this.fx('cow', { i }); V.body.velocity.scale(0.75, V.body.velocity); } });
@@ -195,7 +196,7 @@ const Sim = {
   // ---------------------------------------------------------------- one frame of authority
   driverInput(dt) {
     let who = null; for (const [k, v] of this.seatOf) if (v === 0) who = k; const I = Vehicle.in, S = G.S, src = this.bot || (who && (who === 'me' ? G.me && G.me.drive : G.net && G.net.drive(who)));
-    if (src) { I.x = clamp(src.x || 0, -1, 1); I.y = clamp(src.y || 0, -1, 1); I.up = clamp(src.up || 0, -1, 1); I.brake = src.brake ? 1 : 0; if (S.form === 'plane') I.thr = clamp(I.thr + I.y * dt * 0.9, 0, 1); if (src.thr !== undefined && S.form === 'plane') I.thr = src.thr; }
+    if (src) { I.x = clamp(src.x || 0, -1, 1); I.y = clamp(src.y || 0, -1, 1); I.up = clamp(src.up || 0, -1, 1); I.brake = src.brake ? 1 : 0; if (S.form === 'plane' && src.thr === undefined) I.thr = clamp(I.thr + I.y * dt * 0.9, 0, 1); if (src.thr !== undefined && S.form === 'plane') I.thr = clamp(+src.thr || 0, 0, 1); }
     else { I.x = 0; I.up = 0; I.y = S.cruise ? 0.55 : 0; I.brake = S.cruise ? 0 : 1; } // a brick on the pedal
     I.crank = S.winch.f && Math.abs(I.y) > 0.1;
   },

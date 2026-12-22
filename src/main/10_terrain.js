@@ -65,7 +65,7 @@ const ANCHORS = [[272, 5], [2272, -5], [2366, 4.5], [2384, -4.5], [2404, 4.5], [
 // ---- checkpoints (hubs)
 const HUBS = [
   { x: 14, name: 'Soggy Bottom Campground', form: 'rv' }, { x: 632, name: 'Duck Dock', form: 'rv' }, { x: 1160, name: 'Budget Airstrip', form: 'rv' },
-  { x: 2098, name: 'Bargain Runway', form: 'rv', r: 72 }, { x: 2538, name: 'Barnacle Harbor', form: 'rv' }, { x: 3084, name: "Grandma's Island", form: 'boat' },
+  { x: 2098, name: 'Bargain Runway', form: 'rv', r: 118 }, { x: 2538, name: 'Barnacle Harbor', form: 'rv' }, { x: 3084, name: "Grandma's Island", form: 'boat' },
 ].map((h) => ({ ...h, z: pathZ(h.x) }));
 // ---- sky lane rings over the canyon, each one a sip of fuel
 const RINGS = []; for (let i = 0; i < 10; i++) { const x = 1405 + i * 62; RINGS.push([x, 42 + 9 * Math.sin(i * 0.9), 34 * Math.sin(i * 0.75)]); }
