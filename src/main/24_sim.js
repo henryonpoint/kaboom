@@ -196,7 +196,7 @@ const Sim = {
   driverInput(dt) {
     let who = null; for (const [k, v] of this.seatOf) if (v === 0) who = k; const I = Vehicle.in, S = G.S, src = this.bot || (who && (who === 'me' ? G.me && G.me.drive : G.net && G.net.drive(who)));
     if (src) { I.x = clamp(src.x || 0, -1, 1); I.y = clamp(src.y || 0, -1, 1); I.up = clamp(src.up || 0, -1, 1); I.brake = src.brake ? 1 : 0; if (S.form === 'plane') I.thr = clamp(I.thr + I.y * dt * 0.9, 0, 1); if (src.thr !== undefined && S.form === 'plane') I.thr = src.thr; }
-    else { I.x = 0; I.up = 0; I.brake = 0; I.y = S.cruise ? 0.55 : 0; } // a brick on the pedal
+    else { I.x = 0; I.up = 0; I.y = S.cruise ? 0.55 : 0; I.brake = S.cruise ? 0 : 1; } // a brick on the pedal
     I.crank = S.winch.f && Math.abs(I.y) > 0.1;
   },
   update(dt) {

@@ -8,7 +8,7 @@ G.isHost = () => !NET.active || NET.isHost;
 const overlap = (p, b, r = P_R) => p.x > b[0] - b[3] - r && p.x < b[0] + b[3] + r && p.z > b[2] - b[5] - r && p.z < b[2] + b[5] + r && p.y < b[1] + b[4] && p.y + P_H > b[1] - b[4];
 
 class Player {
-  constructor() { this.f = 'v'; this.pos = V3(0.2, FLOOR, 0.8); this.vel = V3(); this.yaw = 0; this.pitch = -0.05; this.seat = -1; this.bonk = 0; this.air = 0; this.hold = null; this.drive = { x: 0, y: 0, up: 0, brake: 0 }; this.move = { x: 0, y: 0 }; this.eye = V3(); this.bob = 0; this.roll = 0; this.shake = 0; this.cam = 'first'; this.orbit = { x: 0, y: 0.1 }; this.camPos = V3(); this.target = null; this.holdT = 0; this.ret = 0; this.emoT = 0; this.stamT = 0; }
+  constructor() { this.f = 'v'; this.pos = V3(0.2, FLOOR, 0.8); this.vel = V3(); this.yaw = 0; this.pitch = -0.05; this.seat = -1; this.bonk = 0; this.air = 0; this.hold = null; this.drive = { x: 0, y: 0, up: 0, brake: 0 }; this.move = { x: 0, y: 0 }; this.push = { x: 0, y: 0 }; this.eye = V3(); this.bob = 0; this.roll = 0; this.shake = 0; this.cam = 'first'; this.orbit = { x: 0, y: 0.1 }; this.camPos = V3(); this.target = null; this.holdT = 0; this.ret = 0; this.emoT = 0; this.stamT = 0; }
   aboard() { return this.f === 'v'; }
   // ---- frames
   toW() { if (this.f === 'w') return; const V = Vehicle, p = V.toWorld(this.pos, V3()), v = this.vel.clone().applyQuaternion(V.q); v.add(V.vel); this.pos.copy(p); this.vel.copy(v); this.yaw = this.worldYaw(); this.f = 'w'; }
@@ -20,6 +20,7 @@ class Player {
   poseMsg() { const l = this.look(_v), r = 1.05; return { f: this.f, h: [this.pos.x + l.x * r, this.pos.y + 1.12 + l.y * r * 0.9, this.pos.z + l.z * r] }; }
   climbIn(yaw = 1.2) { this.toV(); this.pos.set(0.6, FLOOR + 0.05, -1.5); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.bonk = 0; }
   sit(i) { if (this.f !== 'v') this.climbIn(); this.seat = i; this.pos.set(...SEATS[i].slice(0, 3)); this.vel.set(0, 0, 0); this.yaw = SEATS[i][3]; this.pitch = i === 0 ? -0.13 : -0.04; act({ c: 'seat', i }); if (i === 0) this.cam = Settings.seatCam; UI.seatChanged(); }
+  takeWheel() { if (this.seat === 0 || this.bonk > 0) return; if (G.seatTaken(0)) { UI.toast('Somebody is already driving.'); return; } if (this.f === 'w' && this.pos.distanceTo(Vehicle.pos) > 9) return; if (this.f === 'w') this.climbIn(); this.sit(0); Snd.play('click'); }
   stand() { if (this.seat < 0) return; const s = this.seat; this.seat = -1; act({ c: 'seat', i: -1 }); this.pos.set(s < 2 ? (s ? 0.3 : -0.2) : -0.3, FLOOR + 0.02, s < 2 ? -2 : -0.86); this.cam = 'first'; UI.seatChanged(); }
   knock(v, t = 1.5) { // v in own frame
     if (this.seat >= 0 && v.length() < 9) { this.shake = Math.max(this.shake, 0.6); return; } if (this.seat >= 0) this.stand();
@@ -36,7 +37,7 @@ class Player {
   readInput() {
     const k = (a) => (Keys.has(a) ? 1 : 0), T = Touch.stick, D = this.drive, on = !UI.blocking();
     let mx = on ? k('KeyD') - k('KeyA') + T.x : 0, my = on ? k('KeyW') - k('KeyS') + T.y : 0; const ax = on ? k('ArrowRight') - k('ArrowLeft') : 0, ay = on ? k('ArrowUp') - k('ArrowDown') : 0;
-    D.x = D.y = D.up = D.brake = 0; this.move.x = this.move.y = 0;
+    this.push.x = mx + ax; this.push.y = my + ay; D.x = D.y = D.up = D.brake = 0; this.move.x = this.move.y = 0;
     if (this.seat === 0) {
       D.x = clamp(mx + ax, -1, 1);
       if (G.S.form === 'plane') { D.up = clamp(-ay + (on ? k('Space') - k('ShiftLeft') : 0) - (T.on ? T.y : 0), -1, 1); D.y = clamp(my - (T.on ? T.y : 0) + Touch.gas, -1, 1); if (IS_TOUCH && !Touch.gas) D.y = Touch.autoGas ? 1 : -0.6; } // down arrow or Space lifts the nose
