@@ -1,9 +1,9 @@
 // The host's game rules: shared crew state, transformation, damage, cargo, checkpoints and disasters.
 // G.S is the whole shared state. It is plain JSON, so it can be sent as is and a new host can carry on from it.
-const SEATS = [[-0.8, FLOOR, -2.85], [0.8, FLOOR, -2.85], [-1.05, FLOOR, -1.2], [1.05, FLOOR, -1.2]];
-const PROB_SPOTS = { fire: [[1.3, 0.1, 2.7], [-1.45, 0.5, -0.2], [1.45, 0.7, -0.4], [0, 1.2, 3], [-1.35, 0.1, 3.3]], leak: [[0.6, FLOOR, -1.7], [-0.5, FLOOR, 0.3], [0.45, FLOOR, 1.4], [-0.4, FLOOR, 3.1], [0.5, FLOOR, 3.5]] };
+const SEATS = [[-0.8, FLOOR, -2.85, 0], [0.8, FLOOR, -2.85, 0], [-1.1, FLOOR, -0.02, 0], [-1.1, FLOOR, -1.74, Math.PI]];
+const PROB_SPOTS = { fire: [[1.33, -0.1, 2.75], [1.36, 0.2, -0.35], [-1.5, 0.5, 0.95], [0.2, 1.1, 3.2], [-1.2, -0.2, 3.3]], leak: [[0.5, FLOOR, -1.9], [0.1, FLOOR, -0.5], [0.5, FLOOR, 0.9], [0.2, FLOOR, 2.2], [0.3, FLOOR, 3.6]] };
 const TF_TIME = 2.2;
-const newState = () => ({ form: 'rv', tf: null, hp: 100, fuel: 100, water: 0, health: 100, stam: 100, cp: 0, burgers: 3, coffee: 3, kits: 2, gate: 0, probs: [], cake: 100, tips: 0, winch: { f: null, r: null }, anchor: false, gear: 1, auto: true, viol: 0, cruise: false, stall: 0, cough: 0, gust: 0, won: 0, t0: 0, rings: 0, octo: null, crew: 1, falls: 0, booms: 0, rub: 0 });
+const newState = () => ({ form: 'rv', tf: null, hp: 100, fuel: 100, water: 0, health: 100, stam: 100, cp: 0, burgers: 3, coffee: 3, kits: 2, gate: 0, door: 1, probs: [], cake: 100, tips: 0, winch: { f: null, r: null }, anchor: false, gear: 1, auto: true, viol: 0, cruise: false, stall: 0, cough: 0, gust: 0, won: 0, t0: 0, rings: 0, octo: null, crew: 1, falls: 0, booms: 0, rub: 0 });
 const LINES = {
   start: "KaBoom Moving and Storage, this is Doreen. One cake. One grandma. She turns one hundred today. Do not drop it.",
   hub1: 'Tunnel cleared! That is Goose Lake ahead. Try the boat button before you get wet. Or after. I am not your mother.',
@@ -20,13 +20,13 @@ const Sim = {
   start(cp = 0) {
     G.S = newState(); this.blasts = []; this.dead = 0; for (const b of BARRELS) b.gone = 0; for (const c of cargo.slice()) dropCargo(c); this.warn = {}; G.S.t0 = G.time;
     if (!Vehicle.body) Vehicle.init();
-    makeCargo('cake', 'v', -1.22, 0.2, 1.35); makeCargo('duck', 'v', 0.6, -0.2, 3.2); makeCargo('crate', 'v', -0.6, -0.2, 3.4);
+    makeCargo('cake', 'v', ...CAKE_AT); makeCargo('duck', 'v', 0.6, -0.2, 3.2); makeCargo('crate', 'v', 0.1, -0.2, 3.4);
     G.S.cp = cp; for (let i = 1; i <= cp; i++) this.loadout(i); this.respawn(true);
   },
   respawn(quiet) {
     const S = G.S, h = HUBS[S.cp]; S.form = h.form; S.tf = null; S.hp = Math.max(60, S.hp); S.fuel = 100; S.water = 0; S.viol = 0; S.stall = 0; S.probs = []; S.winch = { f: null, r: null }; S.anchor = false; S.health = 100; S.gear = 1; S.octo = null; S.cruise = false;
     Vehicle.setWing(h.form === 'plane'); Vehicle.place(h.x, groundAt(h.x, h.z, 60) + 1.9, h.z, -Math.PI / 2); this.skipT = 0; Vehicle.in.thr = 0;
-    for (const c of cargo) { c.held = 0; if (c.type === 'rock') continue; if (c.type === 'bomb') { c.gone = 1; continue; } this.toCabin(c, c.type === 'cake' ? -1.22 : (Math.random() - 0.5) * 1.4, c.type === 'cake' ? 0.2 : 0, c.type === 'cake' ? 1.35 : 2.4 + Math.random() * 1.4); }
+    for (const c of cargo) { c.held = 0; if (c.type === 'rock') continue; if (c.type === 'bomb') { c.gone = 1; continue; } this.toCabin(c, c.type === 'cake' ? CAKE_AT[0] : (Math.random() - 0.3) * 0.9, c.type === 'cake' ? 0.3 : 0, c.type === 'cake' ? CAKE_AT[2] : 2.3 + Math.random() * 1.5); }
     if (!quiet) { S.falls++; this.fx('respawn', {}); } else this.fx('respawn', { q: 1 });
   },
   // ---------------------------------------------------------------- explosions
@@ -98,9 +98,10 @@ const Sim = {
     const S = G.S, V = Vehicle; if (!S || !o) return;
     const seat = this.seatOf.get(from);
     switch (o.c) {
-      case 'seat': { if (o.i === -1) { this.seatOf.delete(from); break; } if (!SEATS[o.i]) break; for (const [k, v] of this.seatOf) if (v === o.i && k !== from) { this.fx('nope', {}); return; } this.seatOf.set(from, o.i); break; }
+      case 'seat': { if (o.i === -1) { this.seatOf.delete(from); break; } if (!SEATS[o.i]) break; for (const [k, v] of this.seatOf) if (v === o.i && k !== from) { this.fx('nope', {}); return; } this.seatOf.set(from, o.i); if (o.i === 0 && S.door) { S.door = 0; this.fx('gate', { o: 0 }); } break; }
       case 'form': this.transform(o.f); break;
       case 'gate': S.gate = S.gate ? 0 : 1; this.fx('gate', { o: S.gate }); break;
+      case 'door': S.door = S.door ? 0 : 1; this.fx('gate', { o: 0 }); break;
       case 'horn': this.horn = 0.5; this.hornN++; this.fx('horn', {}); break;
       case 'gear': this.shift(o.d > 0 ? 1 : -1); break;
       case 'cruise': S.cruise = !S.cruise; this.fx('cruise', { o: S.cruise }); break;
@@ -136,18 +137,18 @@ const Sim = {
     b.position.set(p.x, p.y, p.z); b.velocity.set(_w.x, _w.y, _w.z); const q = V.q.clone().multiply(new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)); b.quaternion.set(q.x, q.y, q.z, q.w); phys.addBody(b);
   },
   stepCargo(dt) {
-    const S = G.S; if (cabin.bodies.includes(gateBody) === !!S.gate) { if (S.gate) cabin.removeBody(gateBody); else cabin.addBody(gateBody); }
+    const S = G.S; if (cabin.bodies.includes(gateBody) === !!S.gate) { if (S.gate) cabin.removeBody(gateBody); else cabin.addBody(gateBody); } if (cabin.bodies.includes(doorBody) === !!S.door) { if (S.door) cabin.removeBody(doorBody); else cabin.addBody(doorBody); }
     for (const c of cargo) {
       const b = c.body, T = CARGO_TYPES[c.type]; c.cool -= dt; c.t += dt;
       if (c.held) { const P = this.holder(c.held); if (!P) { c.held = 0; continue; } if (P.f !== c.frame) { if (c.frame === 'v') this.toWorldFrame(c); else this.toCabin(c, P.h[0], P.h[1], P.h[2]); }
         b.velocity.set((P.h[0] - b.position.x) * 14, (P.h[1] - b.position.y) * 14, (P.h[2] - b.position.z) * 14); const L = b.velocity.length(); if (L > 14) b.velocity.scale(14 / L, b.velocity); b.angularVelocity.scale(0.85, b.angularVelocity); if (c.frame === 'v') b.velocity.y -= cabin.gravity.y * dt; }
       else if (c.type === 'chicken' && c.frame === 'v' && Math.random() < dt * 1.3) { b.velocity.x += (Math.random() - 0.5) * 3.5; b.velocity.z += (Math.random() - 0.5) * 3.5; b.velocity.y += 2.4; }
-      if (c.frame === 'v') { const p = b.position; if (Math.abs(p.x) > 2.4 || p.y < -1.7 || p.y > 2.6 || Math.abs(p.z) > 4.9) { if (p.z > 4.3 || S.gate) { this.toWorldFrame(c); if (c.type === 'cake') this.say('THE CAKE! The cake is outside! Go get it!', 'cakeout', 8); } else this.toCabin(c, 0, 0.2, 2.6); } }
+      if (c.frame === 'v') { const p = b.position; if (Math.abs(p.x) > 2.4 || p.y < -1.7 || p.y > 2.6 || Math.abs(p.z) > 4.9) { if (p.z > 4.3 || S.gate || (S.door && p.x > 1.8)) { this.toWorldFrame(c); if (c.type === 'cake') this.say('THE CAKE! The cake is outside! Go get it!', 'cakeout', 8); } else this.toCabin(c, 0, 0.2, 2.6); } }
       else {
         const p = b.position, r = T.half[1], g = groundAt(p.x, p.z, p.y + 1) + r, w = waterAt(p.x, p.z, G.time) + r * 0.4;
         if (p.y < g) { if (b.velocity.y < -c.bump) c.bump = -b.velocity.y; p.y = g; if (b.velocity.y < 0) b.velocity.y *= -0.3; b.velocity.x *= 1 - dt * 3; b.velocity.z *= 1 - dt * 3; b.angularVelocity.scale(1 - dt * 3, b.angularVelocity); }
         if (p.y < w) { b.velocity.y += dt * 22; b.velocity.scale(1 - dt * 1.4, b.velocity); }
-        const far = Math.hypot(p.x - Vehicle.pos.x, p.z - Vehicle.pos.z); if (c.type === 'rock' || c.type === 'bomb') { if (p.y < -70 || far > 170) c.gone = 1; } else if (!c.held && (p.y < -45 || far > 90 || c.t > 45)) { this.toCabin(c, c.type === 'cake' ? -1.22 : 0, 0.3, c.type === 'cake' ? 1.35 : 2.8); if (c.type === 'cake') { S.cake = Math.max(5, S.cake - 12); this.say('A pigeon brought the cake back. It took a tip.', 'pigeon', 5); } }
+        const far = Math.hypot(p.x - Vehicle.pos.x, p.z - Vehicle.pos.z); if (c.type === 'rock' || c.type === 'bomb') { if (p.y < -70 || far > 170) c.gone = 1; } else if (!c.held && (p.y < -45 || far > 90 || c.t > 45)) { this.toCabin(c, c.type === 'cake' ? CAKE_AT[0] : 0, 0.3, c.type === 'cake' ? CAKE_AT[2] : 2.8); if (c.type === 'cake') { S.cake = Math.max(5, S.cake - 12); this.say('A pigeon brought the cake back. It took a tip.', 'pigeon', 5); } }
       }
       if (c.bump > 3.4 && c.cool <= 0) { c.cool = 0.4; const v = c.bump; this.fx('thud', { v: +v.toFixed(1), t: c.type }); if (c.type === 'cake') S.cake = Math.max(5, S.cake - (v - 3) * 1.1); if (c.type === 'barrel' && v > 6.2 && c.frame === 'v' && Math.random() < 0.6) { c.gone = 1; const q = Vehicle.toWorld(_v.set(b.position.x, b.position.y, b.position.z), V3()); this.blasts.push({ t: 0.05, x: q.x, y: q.y, z: q.z, p: 1.1 }); this.say('That was the spicy barrel.', 'spicy', 8); } }
       if (c.type !== 'bomb') c.bump = 0;
@@ -155,7 +156,7 @@ const Sim = {
     for (const c of cargo.slice()) if (c.gone && cargo.includes(c)) dropCargo(c);
   },
   holder(id) { return G.net ? G.net.pose(id) : G.me && G.me.poseMsg(); },
-  loadout(i) { const S = G.S, add = { 1: ['crate'], 2: ['ball', 'ball'], 3: ['chicken', 'chicken'], 4: ['barrel'] }[i] || []; for (const t of add) makeCargo(t, 'v', (Math.random() - 0.5) * 1.2, 0.3 + Math.random() * 0.4, 2.8 + Math.random()); S.burgers = Math.min(6, S.burgers + 2); S.coffee = Math.min(6, S.coffee + 2); S.kits = Math.min(4, S.kits + 1); S.fuel = 100; S.hp = Math.min(100, S.hp + 45); S.health = 100; S.stam = 100; },
+  loadout(i) { const S = G.S, add = { 1: ['crate'], 2: ['ball', 'ball'], 3: ['chicken', 'chicken'], 4: ['barrel'] }[i] || []; for (const t of add) makeCargo(t, 'v', (Math.random() - 0.3) * 0.8, 0.3 + Math.random() * 0.4, 2.5 + Math.random()); S.burgers = Math.min(6, S.burgers + 2); S.coffee = Math.min(6, S.coffee + 2); S.kits = Math.min(4, S.kits + 1); S.fuel = 100; S.hp = Math.min(100, S.hp + 45); S.health = 100; S.stam = 100; },
   // ---------------------------------------------------------------- checkpoints and the anti skip rule
   stepProgress(dt) {
     const S = G.S, V = Vehicle, n = S.cp + 1, h = HUBS[n]; if (S.won) return;
@@ -164,6 +165,7 @@ const Sim = {
       if (n === HUBS.length - 1) { S.won = G.time - S.t0; this.say(LINES.win); this.fx('win', {}); } else this.say(LINES['hub' + n]);
     }
     if (ZoneRules.skipped(S.cp, V.pos.x)) { this.skipT += dt; this.say('You skipped a stop! Contract says every stop, in order. Hold on.', 'skip', 8); if (this.skipT > 4) this.wreck('Skipped a delivery stop'); } else this.skipT = 0;
+    if (V.pos.x > 314 && V.pos.x < 350 && V.pos.y < -2) this.wreck('That is why it is called Regret Ravine');
     if (V.pos.y < -24 && !hasWater(V.pos.x)) this.wreck('You found the bottom of the Big Nope');
     if (S.water >= 1) this.wreck(S.form === 'boat' ? 'Sunk! Bail faster next time.' : 'That form does not float. Boat button.');
     if (Math.abs(V.pos.z) > 205) V.body.velocity.z -= Math.sign(V.pos.z) * dt * 12;

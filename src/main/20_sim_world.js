@@ -27,14 +27,14 @@ const TREES = [], ROCKS = [], COWS = [], ARCHES = [];
   const R = RNG(77);
   for (let i = 0; i < 1900; i++) {
     const x = -112 + R() * 712, z = (R() * 2 - 1) * 175, d = Math.abs(z - pathZ(x)), y = groundAt(x, z);
-    if (d < 9.5 || (x > -22 && x < 62 && d < 34) || (x > 484 && Math.abs(z) < 20)) continue;
+    if (d < 9.5 || (x > -22 && x < 62 && d < 34) || (x > 484 && Math.abs(z) < 20) || (x > 311 && x < 353 && y < 5)) continue;
     if (d > 45 && R() < 0.35) continue;
     TREES.push({ x, y, z, s: 0.85 + R() * 0.75, k: R() < 0.72 ? 0 : 1, r: R() * TAU });
   }
   for (let i = 0; i < 420; i++) { // greenery everywhere else
     const x = 610 + R() * 2620, z = (R() * 2 - 1) * 190, y = groundAt(x, z), d = Math.abs(z - pathZ(x));
     if (y < 1.4 || (x > 1200 && x < 2160 && (Math.abs(z) < 34 || y < 10)) || d < 12) continue;
-    TREES.push({ x, y, z, s: 0.7 + R() * 0.7, k: x > 3040 ? 2 : x > 2160 && x < 2540 ? 3 : R() < 0.5 ? 1 : 0, r: R() * TAU });
+    TREES.push({ x, y, z, s: 0.7 + R() * 0.7, k: x > 3040 ? 1 : x > 2160 && x < 2540 ? 3 : R() < 0.5 ? 1 : 0, r: R() * TAU });
   }
   for (const t of TREES) if (Math.abs(t.z - pathZ(t.x)) < 60) solidCyl(t.x, t.y - 1, t.z, 0.5 * t.s, 9 * t.s);
   for (let i = 0; i < 60; i++) { // lake and river rocks
@@ -43,8 +43,10 @@ const TREES = [], ROCKS = [], COWS = [], ARCHES = [];
   }
   for (let i = 0; i < 26; i++) { const x = 2660 + R() * 330, z = (R() * 2 - 1) * 90; if (Math.abs(z) > 14) ROCKS.push({ x, y: -0.8, z, r: 2 + R() * 3.4, k: 1 }); }
   for (let i = 0; i < 46; i++) { const x = 90 + R() * 380, s = R() < 0.5 ? -1 : 1, z = pathZ(x) + s * (7.5 + R() * 9); ROCKS.push({ x, y: groundAt(x, z), z, r: 0.6 + R() * 1.1, k: 0 }); }
+  for (let i = 0; i < 330; i++) { // sandstone boulders along the valley sides
+    const x = -100 + R() * 3330, w = landRow(x)[1], r = 1.6 + R() * R() * 6.5, s = R() < 0.5 ? -1 : 1, z = pathZ(x) + s * (r + 8 + R() * (w + 12)), y = groundAt(x, z); if (Math.abs(z) > 200 || y < 0.5 || (x > 478 && x < 612) || (x > 1210 && x < 2170) || (x > -20 && x < 60 && Math.abs(z) < 30) || (x > 308 && x < 354) || Math.hypot(groundAt(x + 3, z) - groundAt(x - 3, z), groundAt(x, z + 3) - groundAt(x, z - 3)) > 4.4) continue; ROCKS.push({ x, y: y - r * 0.2, z, r, k: 2 }); }
   for (const r of ROCKS) { solidSph(r.x, r.y, r.z, r.r * 0.92); r.solid = SOLIDS[SOLIDS.length - 1]; }
-  for (const x of [150, 196, 330, 372, 428]) COWS.push({ x, z: pathZ(x) + (R() * 2 - 1) * 3, ph: R() * TAU, hit: 0 });
+  for (const x of [150, 196, 286, 372, 428]) COWS.push({ x, z: pathZ(x) + (R() * 2 - 1) * 3, ph: R() * TAU, hit: 0 });
 })();
 // fallen logs to bump over
 const LOGS = [[118, 1], [214, -1], [300, 1], [355, -1], [2222, 1]].map(([x, s]) => ({ x, z: pathZ(x) + s * 1.5, y: groundAt(x, pathZ(x)) + 0.1, len: 7 }));
@@ -59,6 +61,8 @@ for (const x of [972, 1004, 1070]) { const z = pathZ(x); ARCHES.push({ x, z }); 
 const JUNK = []; { const R = RNG(9); for (let i = 0; i < 60; i++) { const x = 2196 + R() * 300, s = R() < 0.5 ? -1 : 1, z = pathZ(x) + s * (11 + R() * 14), y = groundAt(x, z); if (x > 2340 && x < 2425) continue; const h = 1 + R() * 2.4; JUNK.push({ x, y, z, hx: 1.2 + R(), hy: h, hz: 1.2 + R(), c: R() }); solidBox(x, y + h * 0.9, z, 1.6, h, 1.6); } }
 // mesas in the canyon: scenery you can absolutely fly into
 const MESAS = []; { const R = RNG(31); for (let i = 0; i < 22; i++) { const x = 1385 + i * 28 + R() * 14, lane = 34 * Math.sin(((x - 1405) / 62) * 0.75), side = i % 2 ? 1 : -1, z = lane + side * (36 + R() * 50), r = 8 + R() * 9, top = -6 + R() * 62; MESAS.push({ x, z, r, top }); solidCyl(x, -62, z, r * 0.92, top + 62); } }
+// the old plank bridge over Regret Ravine: every plank is walkable and drivable, and there are no railings
+const BRIDGE = { x0: 312, x1: 352, half: 3.9, planks: [] }; { const n = 46, y = 8.42; for (let i = 0; i < n; i++) { const w = (BRIDGE.x1 - BRIDGE.x0) / n, x = BRIDGE.x0 + w * (i + 0.5), z = pathZ(x), sag = -0.5 * Math.sin(Math.PI * (i + 0.5) / n); PLATFORMS.push({ x0: x - w / 2 - 0.02, x1: x + w / 2 + 0.02, z0: z - BRIDGE.half, z1: z + BRIDGE.half, y: y + sag }); BRIDGE.planks.push({ x, z, y: y + sag, w }); } }
 // docks (walkable)
 for (const [x0, x1, z0, z1] of [[672, 716, 12, 17], [2572, 2622, 12, 17], [3036, 3066, 12, 17]]) { PLATFORMS.push({ x0, x1, z0, z1, y: 1.5 }); solidBox((x0 + x1) / 2, 0.9, (z0 + z1) / 2, (x1 - x0) / 2, 0.55, (z1 - z0) / 2); }
 
@@ -69,13 +73,14 @@ cabin.broadphase = new CANNON.NaiveBroadphase(); cabin.solver.iterations = 10; c
 const FLOOR = -0.75, ROOF = 1.55;
 // boxes of the cabin in vehicle space [cx,cy,cz,hx,hy,hz]
 const CABIN = {
-  floor: [0, FLOOR - 0.25, 0, 1.75, 0.25, 4.4], left: [-1.72, 0.4, 0, 0.12, 1.2, 4.4], right: [1.72, 0.4, 0, 0.12, 1.2, 4.4], front: [0, 0.4, -4.32, 1.75, 1.2, 0.12],
+  floor: [0, FLOOR - 0.25, 0, 1.75, 0.25, 4.4], left: [-1.72, 0.4, 0, 0.12, 1.2, 4.4], rightF: [1.72, 0.4, -3.2, 0.12, 1.2, 1.2], rightB: [1.72, 0.4, 1.65, 0.12, 1.2, 2.75], front: [0, 0.4, -4.32, 1.75, 1.2, 0.12],
   roof: [0, ROOF + 0.09, 0, 1.75, 0.09, 4.4], backL: [-1.2, 0.4, 4.32, 0.5, 1.2, 0.12], backR: [1.2, 0.4, 4.32, 0.5, 1.2, 0.12],
-  dash: [0, -0.35, -3.95, 1.7, 0.4, 0.32], table: [-1.22, -0.45, 1.35, 0.42, 0.3, 0.6], fridge: [1.33, -0.2, 0.3, 0.32, 0.55, 0.42], engine: [1.3, -0.45, 2.7, 0.34, 0.3, 0.6],
+  dash: [0, -0.35, -3.95, 1.7, 0.4, 0.32], benchF: [-1.15, -0.5, -1.78, 0.45, 0.25, 0.24], table: [-1.14, -0.4, -0.86, 0.44, 0.36, 0.36], benchB: [-1.15, -0.5, 0.02, 0.45, 0.25, 0.26], counter: [1.36, -0.3, 0.1, 0.26, 0.45, 0.95], fridge: [1.33, 0, 1.5, 0.3, 0.75, 0.38], bombs: [-1.38, -0.42, 0.88, 0.24, 0.32, 0.36], engine: [1.33, -0.45, 2.75, 0.32, 0.3, 0.6], bed: [-1.2, -0.5, 3.25, 0.42, 0.25, 0.98],
 };
-const GATE_BOX = [0, 0.4, 4.32, 0.72, 1.2, 0.12];
+const GATE_BOX = [0, 0.4, 4.32, 0.72, 1.2, 0.12], DOOR_BOX = [1.72, 0.4, -1.55, 0.12, 1.2, 0.46], CAKE_AT = [-1.14, 0.3, -0.86];
 for (const k in CABIN) { const [x, y, z, a, b, c] = CABIN[k]; cabin.addBody(new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(a, b, c)), position: new CANNON.Vec3(x, y, z) })); }
 const gateBody = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(0.72, 1.2, 0.12)), position: new CANNON.Vec3(0, 0.4, 4.32) }); cabin.addBody(gateBody);
+const doorBody = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(0.12, 1.2, 0.46)), position: new CANNON.Vec3(1.72, 0.4, -1.55) }); cabin.addBody(doorBody);
 const CARGO_TYPES = {
   cake: { half: [0.34, 0.3, 0.34], mass: 6, name: "Grandma's cake" }, crate: { half: [0.32, 0.32, 0.32], mass: 14, name: 'mystery crate' },
   ball: { half: [0.24, 0.24, 0.24], mass: 24, name: 'bowling ball', sphere: true }, chicken: { half: [0.22, 0.26, 0.26], mass: 3, name: 'chicken' },

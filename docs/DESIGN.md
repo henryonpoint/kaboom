@@ -23,7 +23,9 @@ three.js 0.180 for drawing, cannon-es 0.20 for rigid bodies, custom code for tyr
 | `22_vehicle` | Rigid body, form controllers, winches, felt gravity |
 | `24_sim` | Transformation, explosions, damage, hazards, checkpoints, crew commands |
 | `30_player` | First person crew, walking in a moving vehicle, interaction |
-| `40` to `48` | Toon shading, world, vehicle morph, crew, effects, sound |
+| `40`, `42` | One painted material (wood, cloth, skin, metal, stone from vertex ids), leaf cards, terrain, water, sky |
+| `43` | People: bodies, garments, heads and hair sculpted as blended solids, skinned to a small skeleton |
+| `44` to `48` | Vehicle and cabin, crew animation, first person hands, smoke and fire, sound |
 | `60`, `62` | Room network, snapshots, joining late, host handover |
 | `70`, `90` | Menus, touch, camera, boot |
 
@@ -32,7 +34,7 @@ three.js 0.180 for drawing, cannon-es 0.20 for rigid bodies, custom code for tyr
 | Leg | Wants | What stops a plane |
 | --- | --- | --- |
 | Tallpine Woods | RV | Weak thrust, then turbulence, damage, dead engines |
-| Squeeze Ridge | RV | An 84 m ridge under a storm, and a tunnel narrower than the wings. Rockslide: bomb it |
+| Squeeze Ridge | RV | An 84 m ridge under a storm, and a tunnel narrower than the wings. Before it, a plank bridge with no railings. Rockslide: bomb it |
 | Goose Lake and river | Boat | Geese, low stone arches, a waterfall that drowns engines |
 | The Big Nope | Plane | This one is the sky lane. Fuel is short, so fly the rings. Bounds left, right and up |
 | Magnet Mile, Slip Hill | RV | Magnets, a low bridge, a second rockslide, and mud that needs the winch |

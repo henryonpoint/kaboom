@@ -1,6 +1,6 @@
 # KaBoom!: working notes for Claude
 
-A cartoon co-op game: one shared vehicle that transforms between RV, plane and boat, on one map, with explosive physics. Design: `docs/DESIGN.md`.
+A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sandstone and pines; no ink outlines, no toy shapes): one shared vehicle that transforms between RV, plane and boat, on one map, with explosive physics. Design: `docs/DESIGN.md`.
 
 ## Standing rules
 

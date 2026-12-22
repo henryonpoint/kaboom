@@ -1,8 +1,8 @@
 // The first person crew member. Aboard, a player lives in the vehicle's own frame ('v'), so walking around inside a
 // rolling, flying or exploding vehicle just works; outside they are in the world frame ('w').
 const Keys = new Set();
-const P_R = 0.34, P_H = 1.5, EYE = 1.32;
-const FURN = ['left', 'right', 'front', 'backL', 'backR', 'dash', 'table', 'fridge', 'engine'].map((k) => CABIN[k]);
+const P_R = 0.34, P_H = 1.72, EYE = 1.56;
+const FURN = ['left', 'rightF', 'rightB', 'front', 'backL', 'backR', 'dash', 'benchF', 'table', 'benchB', 'counter', 'fridge', 'bombs', 'engine', 'bed'].map((k) => CABIN[k]);
 const act = (o) => { if (G.isHost()) Sim.cmd('me', o); else G.net.sendCmd(o); };
 G.isHost = () => !NET.active || NET.isHost;
 const overlap = (p, b, r = P_R) => p.x > b[0] - b[3] - r && p.x < b[0] + b[3] + r && p.z > b[2] - b[5] - r && p.z < b[2] + b[5] + r && p.y < b[1] + b[4] && p.y + P_H > b[1] - b[4];
@@ -17,10 +17,10 @@ class Player {
   look(out) { const cp = Math.cos(this.pitch); out.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp); return out; }          // in own frame
   lookW(out) { this.look(out); return this.f === 'v' ? out.applyQuaternion(Vehicle.q) : out; }
   worldPos(out) { return this.f === 'v' ? Vehicle.toWorld(this.pos, out) : out.copy(this.pos); }
-  poseMsg() { const l = this.look(_v), r = 1.05; return { f: this.f, h: [this.pos.x + l.x * r, this.pos.y + 1.0 + l.y * r * 0.9, this.pos.z + l.z * r] }; }
-  climbIn() { this.toV(); this.pos.set(0, FLOOR + 0.05, 3.2); this.vel.set(0, 0, 0); this.yaw = 0; this.pitch = 0; this.bonk = 0; }
-  sit(i) { if (this.f !== 'v') this.climbIn(); this.seat = i; this.pos.set(...SEATS[i]); this.vel.set(0, 0, 0); this.yaw = 0; this.pitch = -0.04; act({ c: 'seat', i }); if (i === 0) this.cam = Settings.seatCam; UI.seatChanged(); }
-  stand() { if (this.seat < 0) return; const s = this.seat; this.seat = -1; act({ c: 'seat', i: -1 }); this.pos.set(s % 2 ? 0.35 : -0.35, FLOOR + 0.02, s < 2 ? -1.95 : -0.4); this.cam = 'first'; UI.seatChanged(); }
+  poseMsg() { const l = this.look(_v), r = 1.05; return { f: this.f, h: [this.pos.x + l.x * r, this.pos.y + 1.12 + l.y * r * 0.9, this.pos.z + l.z * r] }; }
+  climbIn(yaw = 1.2) { this.toV(); this.pos.set(0.6, FLOOR + 0.05, -1.5); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.bonk = 0; }
+  sit(i) { if (this.f !== 'v') this.climbIn(); this.seat = i; this.pos.set(...SEATS[i].slice(0, 3)); this.vel.set(0, 0, 0); this.yaw = SEATS[i][3]; this.pitch = i === 0 ? -0.13 : -0.04; act({ c: 'seat', i }); if (i === 0) this.cam = Settings.seatCam; UI.seatChanged(); }
+  stand() { if (this.seat < 0) return; const s = this.seat; this.seat = -1; act({ c: 'seat', i: -1 }); this.pos.set(s < 2 ? (s ? 0.3 : -0.2) : -0.3, FLOOR + 0.02, s < 2 ? -2 : -0.86); this.cam = 'first'; UI.seatChanged(); }
   knock(v, t = 1.5) { // v in own frame
     if (this.seat >= 0 && v.length() < 9) { this.shake = Math.max(this.shake, 0.6); return; } if (this.seat >= 0) this.stand();
     this.vel.add(v); this.bonk = Math.max(this.bonk, t); this.air = 1; act({ c: 'ouch', n: clamp(v.length() * 0.7, 2, 14) }); Snd.play('bonk'); }
@@ -29,7 +29,7 @@ class Player {
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 1.8);
     this.roll += dt * (this.bonk > 0 ? 9 : 0); if (this.bonk > 0) { this.bonk -= dt; if (this.bonk <= 0) this.roll = 0; }
     this.readInput(dt);
-    if (this.seat >= 0) { this.pos.set(...SEATS[this.seat]); this.vel.set(0, 0, 0); } else if (this.f === 'v') this.stepV(dt); else this.stepW(dt);
+    if (this.seat >= 0) { this.pos.set(...SEATS[this.seat].slice(0, 3)); this.vel.set(0, 0, 0); } else if (this.f === 'v') this.stepV(dt); else this.stepW(dt);
     if (Keys.has('KeyR') && this.f === 'w') { this.ret += dt; if (this.ret > 1.1) { this.ret = 0; this.climbIn(); FX.play({ k: 'yoink' }); } } else this.ret = 0;
     if (this.f === 'w') { const d = this.pos.distanceTo(Vehicle.pos); if (d > 150 || this.pos.y < -40) { this.climbIn(); FX.play({ k: 'yoink' }); } }
   }
@@ -58,12 +58,12 @@ class Player {
     this.walk(dt, onF, g.x * ex * 0.55, g.z * ex * 0.55); this.vel.y += g.y * dt; if (!onF && g.y > -3) this.vel.y *= 1 - dt * 0.8;
     if (onF && this.jump(4.6)) this.gr = false;
     this.vel.clampLength(0, 26); const p = this.pos, inside = p.y < ROOF - 0.4, gate = G.S.gate, boxes = FURN;
-    const hit = () => { for (const b of boxes) if (overlap(p, b)) return b; if (!gate && overlap(p, GATE_BOX)) return GATE_BOX; return null; };
+    const hit = () => { for (const b of boxes) if (overlap(p, b)) return b; if (!gate && overlap(p, GATE_BOX)) return GATE_BOX; if (!G.S.door && overlap(p, DOOR_BOX)) return DOOR_BOX; return null; };
     p.x += this.vel.x * dt; if (inside && hit()) { p.x -= this.vel.x * dt; this.vel.x *= -0.2; }
     p.z += this.vel.z * dt; if (inside && hit()) { p.z -= this.vel.z * dt; this.vel.z *= -0.2; }
     p.y += this.vel.y * dt; this.gr = false; let floor = -1e9; const over = Math.abs(p.x) < 1.85 && Math.abs(p.z) < 4.55;
     if (over && p.y > FLOOR - 0.6) floor = FLOOR; if (over && p.y > ROOF - 0.2) floor = ROOF + 0.18;
-    if (over && inside) for (const b of boxes) if (b[4] < 0.5 && overlap({ x: p.x, y: b[1] + b[4] - 0.01, z: p.z }, b, P_R * 0.8) && p.y > b[1] + b[4] - 0.3) floor = Math.max(floor, b[1] + b[4]);
+    if (over && inside) for (const b of boxes) if (b[4] < 0.32 && overlap({ x: p.x, y: b[1] + b[4] - 0.01, z: p.z }, b, P_R * 0.8) && p.y > b[1] + b[4] - 0.3) floor = Math.max(floor, b[1] + b[4]);
     if (G.S.form === 'plane' && !over && Math.abs(p.x) < 7.2 && Math.abs(p.z + 0.6) < 1.2 && p.y > 0.9) floor = 1.36;
     if (p.y <= floor) { if (this.vel.y < -9) this.knock(V3(0, 3, 0), 0.9); p.y = floor; if (this.vel.y < 0) this.vel.y = 0; this.gr = true; }
     if (inside && over && p.y + P_H > ROOF - 0.02) { p.y = ROOF - P_H - 0.02; if (this.vel.y > 5) this.knock(V3(0, -4, 0), 0.8); this.vel.y = Math.min(0, this.vel.y); }
@@ -73,11 +73,12 @@ class Player {
     const p = this.pos, w = waterAt(p.x, p.z, G.time), swim = p.y < w - 0.7; this.walk(dt, this.gr || swim); if (swim) { this.vel.y += (w - 0.75 - p.y) * dt * 30; this.vel.multiplyScalar(1 - dt * 2.2); if (this.wantJump) { this.vel.y = 4; this.wantJump = false; } } else this.vel.y -= 15 * dt;
     if (this.gr) this.jump(6);
     p.x += this.vel.x * dt; p.z += this.vel.z * dt; p.y += this.vel.y * dt;
-    const g = groundAt(p.x, p.z, p.y + 0.6); this.gr = false; if (p.y <= g) { if (this.vel.y < -13) this.knock(V3(0, 3, 0), 1.2); p.y = g; this.vel.y = Math.max(0, this.vel.y); this.gr = true; }
+    const l0 = Vehicle.toLocal(p, _v), step = (l0.y > -2 && l0.y < 0.4 && Vehicle.vel.length() < 5) && ((G.S.door && Math.abs(l0.z + 1.55) < 0.55 && l0.x > 1.5 && l0.x < 2.95) ? (l0.x - 1.75) / 1.1 : (G.S.gate && Math.abs(l0.x) < 0.75 && l0.z > 4.1 && l0.z < 5.6) ? (l0.z - 4.4) / 1.1 : null);
+    let g = groundAt(p.x, p.z, p.y + 0.6); if (typeof step === 'number') g = Math.max(g, Vehicle.toWorld(_w.set(l0.x, lerp(FLOOR, -1.8, clamp(step, 0, 1)), l0.z), V3()).y); this.gr = false; if (p.y <= g) { if (this.vel.y < -13) this.knock(V3(0, 3, 0), 1.2); p.y = g; this.vel.y = Math.max(0, this.vel.y); this.gr = true; }
     for (const s of SOLIDS) { const dx = p.x - s.x, dz = p.z - s.z; if (Math.abs(dx) > s.rad + 1 || Math.abs(dz) > s.rad + 1) continue; if (s.t === 'box') { if (Math.abs(dx) < s.hx + P_R && Math.abs(dz) < s.hz + P_R && p.y < s.y + s.hy - 0.3 && p.y + P_H > s.y - s.hy) { const ox = s.hx + P_R - Math.abs(dx), oz = s.hz + P_R - Math.abs(dz); if (ox < oz) p.x += Math.sign(dx) * ox; else p.z += Math.sign(dz) * oz; } } else { const d = Math.hypot(dx, dz), r = s.r + P_R; if (d < r && p.y < s.y + (s.h ? s.h / 2 : s.r)) { p.x += dx / (d || 1) * (r - d); p.z += dz / (d || 1) * (r - d); } } }
     // the vehicle itself: land on it, walk in through the back, or get bumped by it
     const V = Vehicle, l = V.toLocal(p, _v).clone(); if (Math.abs(l.x) < 2.15 && Math.abs(l.z) < 4.85 && l.y > -1.7 && l.y < 3.2) {
-      if (l.y > ROOF - 0.5 && Math.abs(l.x) < 1.85) { this.toV(); return; } if (G.S.gate && l.z > 3.6 && Math.abs(l.x) < 0.75) { this.toV(); this.pos.y = Math.max(this.pos.y, FLOOR + 0.05); return; }
+      if (l.y > ROOF - 0.5 && Math.abs(l.x) < 1.85) { this.toV(); return; } if (G.S.door && l.x > 1.2 && l.x < 1.9 && Math.abs(l.z + 1.55) < 0.55) { this.toV(); this.pos.y = Math.max(this.pos.y, FLOOR + 0.03); return; } if (G.S.door && l.x > 1.2 && Math.abs(l.z + 1.55) < 0.5) return; if (G.S.gate && l.z > 3.6 && Math.abs(l.x) < 0.75) { this.toV(); this.pos.y = Math.max(this.pos.y, FLOOR + 0.05); return; }
       const rel = V3().copy(V.vel).sub(this.vel), ox = 2.15 - Math.abs(l.x), oz = 4.85 - Math.abs(l.z); if (l.y < ROOF - 0.5) { if (ox < oz) l.x += Math.sign(l.x) * ox; else l.z += Math.sign(l.z) * oz; V.toWorld(l, p); if (rel.length() > 7 && this.bonk <= 0) this.knock(rel.multiplyScalar(0.8).add(V3(0, 5, 0)), 1.8); } }
   }
   // ---- what can I use from here?
@@ -85,14 +86,14 @@ class Player {
     const S = G.S, L = []; if (this.f === 'w') { const d = Vehicle.toLocal(this.pos, V3()); if (Math.abs(d.x) < 4.2 && Math.abs(d.z) < 7 && Math.abs(d.y) < 4) L.push({ p: null, label: 'Climb in', go: () => this.climbIn() }); this.cargoTargets(L); return L; }
     if (this.seat >= 0) return [{ p: null, label: 'Stand up', go: () => this.stand() }];
     const it = (x, y, z, label, go, hold) => L.push({ p: [x, y, z], label, go, hold });
-    if (this.pos.y > ROOF - 0.3) { it(0, ROOF + 0.2, 1.8, 'Climb down the hatch', () => { this.pos.set(0, FLOOR + 0.4, 1.8); }); return L; }
-    SEATS.forEach((s, i) => { if (!G.seatTaken(i)) it(s[0], FLOOR + 0.6, s[2], i === 0 ? 'Drive' : i === 1 ? 'Copilot seat (bombs)' : 'Sit', () => this.sit(i)); });
+    if (this.pos.y > ROOF - 0.3) { it(-0.9, ROOF + 0.2, 1.75, 'Climb down the hatch', () => { this.pos.set(-0.4, FLOOR + 0.3, 1.8); }); return L; }
+    SEATS.forEach((s, i) => { if (!G.seatTaken(i)) it(s[0], FLOOR + 0.6, s[2], i === 0 ? 'Drive' : i === 1 ? 'Ride up front' : 'Sit at the table', () => this.sit(i)); });
     FORMS.forEach((f, i) => it(-0.24 + i * 0.24, 0.32, -3.25, 'Transform: ' + FORM_NAME[f], () => act({ c: 'form', f })));
-    it(1.33, 0.12, 0.3, 'Eat a burger (' + S.burgers + ')', () => act({ c: 'eat' })); it(1.33, -0.42, 0.3, 'Drink coffee (' + S.coffee + ')', () => act({ c: 'drink' }));
-    it(-1.45, 0.25, 0.35, 'Take a bomb', () => act({ c: 'bomb' }));
-    it(1.3, -0.15, 2.7, S.hp < 70 && S.kits ? 'Fix engine (hold, uses a repair kit)' : 'Fix engine (hold)', null, () => { const k = this.kitT = (this.kitT || 0) + 1; act({ c: 'fix', p: 'engine', n: 0.25, k: k % 5 === 4 }); });
-    if (S.water > 0.03) it(-1.3, -0.3, 2.9, 'Bail water (hold)', null, () => act({ c: 'fix', p: 'bail', n: 0.25 }));
-    it(1.0, 0.45, 4.15, S.gate ? 'Close the back door' : 'Open the back door', () => act({ c: 'gate' })); it(0, ROOF - 0.05, 1.8, 'Climb to the roof', () => { this.pos.set(0, ROOF + 0.2, 1.8); });
+    it(1.1, 0.35, 1.5, 'Eat a burger (' + S.burgers + ')', () => act({ c: 'eat' })); it(1.32, 0.3, 0.62, 'Drink coffee (' + S.coffee + ')', () => act({ c: 'drink' }));
+    it(-1.38, 0.05, 0.88, 'Take a bomb', () => act({ c: 'bomb' }));
+    it(1.3, -0.1, 2.75, S.hp < 70 && S.kits ? 'Fix engine (hold, uses a repair kit)' : 'Fix engine (hold)', null, () => { const k = this.kitT = (this.kitT || 0) + 1; act({ c: 'fix', p: 'engine', n: 0.25, k: k % 5 === 4 }); });
+    if (S.water > 0.03) it(-1.32, -0.4, 1.62, 'Bail water (hold)', null, () => act({ c: 'fix', p: 'bail', n: 0.25 }));
+    it(1.5, 0.5, -0.98, S.door ? 'Close the side door' : 'Open the side door', () => act({ c: 'door' })); it(1.0, 0.45, 4.15, S.gate ? 'Close the back door' : 'Open the back door', () => act({ c: 'gate' })); it(-1.4, 0.9, 1.75, 'Climb to the roof', () => { this.pos.set(-0.8, ROOF + 0.2, 1.8); });
     for (const q of S.probs) { const s = PROB_SPOTS[q.t][q.i]; it(s[0], s[1], s[2], q.t === 'fire' ? 'Put out the fire (hold)' : 'Patch the leak (hold)', null, () => act({ c: 'fix', p: q.id, n: 0.25 })); }
     this.cargoTargets(L); return L;
   }
