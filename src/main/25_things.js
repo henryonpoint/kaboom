@@ -21,17 +21,13 @@ const Side = {
     GNOMES.forEach((g, n) => { if (!(S.gn & (1 << n)) && Math.abs(p.x - g[0]) < 5 && Math.abs(p.z - g[1]) < 5 && Math.abs(p.y - g[2]) < 5) this.gnome(n); });
     this.sky(dt, S, V, p);
   },
-  gnome(n) { const S = G.S; if (!GNOMES[n] || S.gn & (1 << n)) return; S.gn |= 1 << n; const k = GNOMES.filter((_, i) => S.gn & (1 << i)).length; this.pay(k === GNOMES.length ? 1000 : 15, 'gnome'); Sim.fx('gnome', { i: n, k }); if (k === GNOMES.length) Sim.say('ALL of the gnomes? Every one? The gnome king will hear of this.', 'gk', 1); else if (k === 1) Sim.say('A garden gnome! Somebody hid thirty of them. Bring them home for cash.', 'g1', 1); },
-  sky(dt, S, V, p) {
-    const q = S.sky; if (S.form !== 'plane') { if (q) S.sky = null; return; }
-    if (!q) { SKY.forEach((c, i) => { const r = c.pts[0]; if (Math.hypot(p.x - r[0], p.y - r[1], p.z - r[2]) < 13) { S.sky = { c: i, n: 1, t: 0 }; Sim.fx('ring', { i: 0, s: 1 }); Sim.say(c.name + '! Follow the gold rings.', 'sky' + i, 5); } }); return; }
-    q.t += dt; const c = SKY[q.c], r = c.pts[q.n]; if (Math.hypot(p.x - r[0], p.y - r[1], p.z - r[2]) < 15) { q.n++; S.fuel = Math.min(100, S.fuel + 5); Sim.fx('ring', { i: q.n, s: 1 }); if (q.n >= c.pts.length) { const T = q.t; S.sky = null; const first = !(S.skyWon & (1 << q.c)); S.skyWon |= 1 << q.c; this.pay(Math.max(20, Math.round((first ? 170 : 90) - T)), c.name); Sim.fx('skywin', { n: c.name, t: +T.toFixed(1) }); } } else if (q.t > 150) { S.sky = null; Sim.say('The rings got bored and left. Try again.', 'skyx', 5); }
-  },
+  gnome(n) { const S = G.S; if (!GNOMES[n] || S.gn & (1 << n)) return; S.gn |= 1 << n; const k = GNOMES.filter((_, i) => S.gn & (1 << i)).length; this.pay(k === GNOMES.length ? 1000 : 15, 'gnome'); Sim.fx('gnome', { i: n, of: k }); if (k === GNOMES.length) Sim.say('ALL of the gnomes? Every one? The gnome king will hear of this.', 'gk', 1); else if (k === 1) Sim.say('A garden gnome! Somebody hid thirty of them. Bring them home for cash.', 'g1', 1); },
   blast(x, y, z, R) { SHACKS.forEach((s, i) => { if (!s.gone && Math.hypot(s.x - x, s.z - z) < R * 0.75 && Math.abs(s.y + 1.5 - y) < 9 && dropShack(s)) { G.S.shacks++; Sim.fx('shack', { i }); this.pay(12, 'demolition'); } }); },
   cmd(o) {
     const S = G.S; if (o.c === 'gnome') this.gnome(o.i | 0); if (o.c === 'drop' && S.job) { const c = cargo.find((q) => q.id === S.job.id); if (c) dropCargo(c); S.job = null; this.cool = 8; }
     if (o.c === 'toast') { S.health = Math.min(100, S.health + 40); S.stam = 100; Sim.fx('toast', {}); }
-    if (o.c === 'buy') { const it = SHOP[o.k]; if (!it) return; const n = it.max ? S.up[o.k] : 0, cost = it.cost[Math.min(n, it.cost.length - 1)]; if ((it.max && n >= it.max) || S.tips < cost) { Sim.fx('nope', {}); return; } S.tips -= cost; if (it.max) S.up[o.k]++; else if (o.k === 'fill') { S.fuel = 100; S.hp = 100; S.water = 0; } else { S.burgers = 6; S.coffee = 6; S.kits = Math.min(4, S.kits + 1); } Sim.fx('bought', { k: o.k }); }
+    if (o.c === 'buy' && o.k === 'paint') { const i = clamp(o.i | 0, 0, PAINTS.length - 1); if (i === S.paint || S.tips < 20) { Sim.fx('nope', {}); return; } S.tips -= 20; S.paint = i; Sim.fx('bought', { it: 'paint' }); return; }
+    if (o.c === 'buy') { const it = SHOP[o.k]; if (!it) return; const n = it.max ? S.up[o.k] : 0, cost = it.cost[Math.min(n, it.cost.length - 1)]; if ((it.max && n >= it.max) || S.tips < cost) { Sim.fx('nope', {}); return; } S.tips -= cost; if (it.max) S.up[o.k]++; else if (o.k === 'fill') { S.fuel = 100; S.hp = 100; S.water = 0; } else { S.burgers = 6; S.coffee = 6; S.kits = Math.min(4, S.kits + 1); } Sim.fx('bought', { it: o.k }); }
   },
 };
 

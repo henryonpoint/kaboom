@@ -27,6 +27,10 @@ Networking is the BlockfrontX system: public relays introduce the players, then 
 | Boat | W S paddle, A D steer, G anchor |
 | Driver and copilot | H honk |
 
+## More to do
+
+Gold hoops start races for the RV and the boat and ring courses for the plane. Press E by deep water to fish. Any shop repaints the camper. The sun sets after a few minutes and the headlights come on. Trophies are kept in your browser.
+
 ## For developers
 
 Read `docs/DESIGN.md`. Sources are in `src/`; `node build.mjs` writes `index.html`. GitHub Pages serves the `main` branch, so pushing it publishes the game.

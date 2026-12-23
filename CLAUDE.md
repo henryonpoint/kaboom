@@ -15,9 +15,12 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 - Plane keys (Henry's choice): Space throttle up, Shift throttle down, W nose down, S nose up. The arrows match W and S.
 - Mystery crates open with E held or a close blast (`Loot` in `25_things.js`); side job crates stay sealed. Check with `node tools/simtest.mjs crates`.
 - Punching, carrying and throwing crew mates is `Brawl` in `25_things.js`: host decides, never costs crew health, people in seats are safe, a carried player can always wriggle free, and the host can switch it off in Settings. Check with `python3 tools/fighttest.py`.
+- Speed: every painted shape goes through `lighten` / `slim` in `39_slim.js` (meshoptimizer 1.3, MIT, inlined), which shares corners and drops triangles that change nothing visible; `Lod` hides small far things and swaps far animals. Keep new models going through it. Noise in shaders is one read of a small 3D texture (`U.nz`); any material using `NOISE` needs the `uNz` uniform. Point lights are skipped where they do not reach. `Game.adapt` lowers resolution, shadows, grass and distance by itself when the frame rate is low.
+- Races (`26_more.js`, added to `SKY`), paint (`PAINTS`), fishing (`Fishing`, `Rod`), day and night (`Night` in `47_extras.js`) and trophies (`Trophy`, kept in the browser). Night must stay readable. Check races, fish and paint with `node tools/simtest.mjs races` (all must finish).
+- Never put a field called `k` in the data of `Sim.fx`: it overwrites the event name.
 - Fires must stay rare: hard crashes and close blasts only, never at random on a healthy vehicle, and at most one every 40 s (`addProblem`). At full throttle the plane must lift off by itself in about 3 s, on land and water: check with `node tools/simtest.mjs takeoff`.
 - The octopus grabs once per trip and always lets go: three honks, or 18 s, or leaving boat form (`simtest.mjs octopus`).
-- Runtime dependencies: three 0.180.0 and cannon-es 0.20.0 from jsdelivr. Everything else is generated in code.
+- Runtime dependencies: three 0.180.0 and cannon-es 0.20.0 from jsdelivr, plus the inlined simplifier. Everything else is generated in code.
 - `src/main/60_net_transport.js` comes from BlockfrontX. Fix bugs in both.
 - Original characters only. No blood: people get bonked and see stars, cows bounce.
 
@@ -27,7 +30,7 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 
 ## Testing
 
-- `tools/simtest.mjs full|plane|takeoff|shore|octopus|crates|fly|forms [hub] [-v]`: real physics and rules in Node, no picture. Fast.
+- `tools/simtest.mjs full|plane|takeoff|shore|octopus|crates|races|fly|forms [hub] [-v]`: real physics and rules in Node, no picture. Fast.
 - `tools/nettest.py`: two players in two tabs over the room code.
 - `tools/t.py`: helpers for headless screenshots (`step`, `shot`). `KB_LIB` points at a node_modules with three and cannon-es. No GPU in the cloud container, so never judge frame rate there.
 - URL options: `?auto&cp=2` starts at hub 2, `?q=low|medium|high`, `?net=local` plays between tabs, `?relay=ws://host:port` uses `relay.mjs`.

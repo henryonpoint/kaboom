@@ -2,18 +2,24 @@
 // Shapes are built from code; one shared material paints them. Every vertex carries a grain direction and a material id,
 // and the shader turns that into wood grain, carpet, skin, metal or rock in object space, so nothing needs a texture file.
 const QUAL = { low: { shadow: 1024, dpr: 1.25, grass: 900, far: 760, lod: 90, half: 34 }, medium: { shadow: 2048, dpr: 1.5, grass: 2200, far: 1100, lod: 170, half: 42 }, high: { shadow: 4096, dpr: 2, grass: 4200, far: 1700, lod: 240, half: 50 } };
-const Q = () => QUAL[Settings.quality] || QUAL.high;
+const AUTO = { n: 0 }; // steps taken by itself when the machine cannot keep up: 1 cheaper shadows, 2 less grass and shorter views
+const Q = () => { const q = QUAL[Settings.quality] || QUAL.high, n = AUTO.n; return n ? { ...q, shadow: Math.max(1024, q.shadow / 2), half: q.half * 0.85, ...(n > 1 ? { grass: q.grass * 0.4 | 0, lod: q.lod * 0.7, far: Math.max(700, q.far * 0.75) } : {}) } : q; };
 const PAINT = 0, WOOD = 1, CLOTH = 2, FLESH = 3, METAL = 4, STONE = 5, RUBBER = 6, HAIR = 7;
-const U = { time: { value: 0 }, wind: { value: 1 }, car: { value: new THREE.Matrix4().makeTranslation(0, 1e6, 0) } };
-const NOISE = `float h31(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx+31.32); return fract((p.x+p.y)*p.z); }
-float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
+const U = { pa: { value: V3(0.042, 0.15, 0.13) }, pb: { value: V3(0.56, 0.235, 0.035) }, pc: { value: V3(0.8, 0.72, 0.545) }, time: { value: 0 }, wind: { value: 1 }, car: { value: new THREE.Matrix4().makeTranslation(0, 1e6, 0) } };
+// Lights that do not reach a pixel cost it nothing, and neither does the sun on the shaded side (stock three.js works them all out).
+{ const C = THREE.ShaderChunk, k = 'lights_fragment_begin'; let n = 0; C[k] = C[k].replace(/RE_Direct\( directLight,/g, (m) => (n++ < 2 ? 'if ( directLight.visible ) ' : '') + m).replace('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', 'directLight.color *= ( receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getShadow( directionalShadowMap'); }
+// Grain, dirt, bark and clouds all come from this noise. One look into a small 3D texture replaces eight hashes per call.
+U.bd = { value: 150 }; // how far rock relief is worked out, in metres
+U.nz = { value: (() => { const S = 32, d = new Uint8Array(S * S * S), r = RNG(4242); for (let i = 0; i < d.length; i++) d[i] = r() * 256; const t = new THREE.Data3DTexture(d, S, S, S); t.format = THREE.RedFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; })() };
+const NOISE = `uniform highp sampler3D uNz;
+float n3(vec3 x){ vec3 i = floor(x), f = x - i; f = f*f*(3.-2.*f); return texture(uNz, (mod(i, 32.) + f + .5)*.03125).r; }
 float f3(vec3 p){ return n3(p)*.6+n3(p*2.3+7.)*.27+n3(p*5.1+3.)*.13; }\n`;
 function std(o = {}, extra, key) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, ...o });
   m.onBeforeCompile = (s) => {
-    s.uniforms.uTime = U.time;
+    s.uniforms.uTime = U.time; s.uniforms.uNz = U.nz; s.uniforms.uPa = U.pa; s.uniforms.uPb = U.pb; s.uniforms.uPc = U.pc;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mg; varying vec4 vMg; varying vec3 vOp; varying float vWnUp; uniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMg = mg; vOp = position; vWnUp = normal.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vMg; varying vec3 vOp; varying float vWnUp; uniform float uTime; float gRough, gMetal;\n' + NOISE + 'float hash1(float n){ return fract(sin(n*91.7)*43758.5); }\n')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vMg; varying vec3 vOp; varying float vWnUp; uniform float uTime; uniform vec3 uPa, uPb, uPc; float gRough, gMetal;\n' + NOISE + 'float hash1(float n){ return fract(sin(n*91.7)*43758.5); }\n')
       .replace('#include <color_fragment>', `#include <color_fragment>
       { float id = floor(vMg.w + .5); vec3 P = vOp; vec3 c = diffuseColor.rgb; gRough = .78; gMetal = 0.; float px = length(fwidth(P)); float fine = clamp(1. - px*30., 0., 1.), mid = clamp(1. - px*6., 0., 1.);
         if (id == 1.) { vec3 g = normalize(vMg.xyz + 1e-4); float al = dot(P, g); vec3 pe = P - g*al; float warp = n3(vec3(P*1.6))*.5; float a = n3(pe*16. + g*al*.9 + warp*2.), b = n3(pe*70. + g*al*3.); float ring = .5+.5*sin((length(pe*9.+warp*3.)+n3(P*2.)*2.)*4.); c *= mix(1., .70 + .34*a + .16*ring, mid) * mix(1., .88 + .22*b, fine); c = mix(c, c*vec3(1.08,.98,.88), a*.5); gRough = .62 + .2*a; }
@@ -30,7 +36,7 @@ function std(o = {}, extra, key) {
           if (in1) { bool sideW = abs(P.x) > 1.5; float u = sideW ? P.z : P.x; if (P.y > 1.46) { u = P.x; float b = u/.27, gv = abs(fract(b)-.5); vec3 w = mix(vec3(.50,.27,.11), vec3(.60,.35,.16), hash1(floor(b))); float a = n3(vec3(u*22., P.y*8., P.z*1.1)); c = w*(.72+.42*a)*(1.-.75*smoothstep(.475,.495,gv)); gRough = .5+.2*a; }
             else if (P.y < .15) { float b = u/.24, gv = abs(fract(b)-.5); vec3 w = mix(vec3(.40,.185,.075), vec3(.52,.26,.11), hash1(floor(b)+7.)); float a = n3(vec3(u*22., P.y*1.4, 3.)), k = .5+.5*sin((n3(vec3(u*7.,P.y*.7,floor(b)))*9.+u*30.)*2.); c = w*(.68+.34*a+.16*k)*(1.-.8*smoothstep(.47,.495,gv)); gRough = .5+.2*a; }
             else { float a = n3(P*60.); c = vec3(.72,.60,.42)*(.93+.1*a*fine)*(.94+.1*f3(P*2.)); gRough = .75; } }
-          else { float nose = smoothstep(-3.5,-4.75,P.z), y = P.y + .16*nose, aa = max(px*.6,.0025); vec3 cream = vec3(.80,.72,.545), teal = vec3(.042,.150,.130), ochre = vec3(.56,.235,.035);
+          else { float nose = smoothstep(-3.5,-4.75,P.z), y = P.y + .16*nose, aa = max(px*.6,.0025); vec3 cream = uPc, teal = uPa, ochre = uPb;
             c = cream; c = mix(c, teal, 1.-smoothstep(-aa,aa,y+.19)); c = mix(c, ochre, (1.-smoothstep(-aa,aa,abs(y+.115)-.05))); c = mix(c, teal, 1.-smoothstep(-aa,aa,abs(y+.0)-.014)); c = mix(c, vec3(.025), 1.-smoothstep(-aa,aa,P.y+.985));
             float sm = 1.; if (abs(P.z) < 4.2) { float sz = abs(fract((P.z+.35)/1.52)-.5)*1.52; sm = smoothstep(.004-.002, .009+px, .76-sz); float rv = abs(P.y) < 1.4 && abs(.76-sz) < .05 ? smoothstep(.009,.005,length(vec2(.76-sz-.028, (fract(P.y/.13)-.5)*.13))) : 0.; c = mix(c, c*1.25+.02, rv*fine*.7); } c *= .55+.45*sm;
             float d = f3(P*1.4), e = n3(P*vec3(9.,1.1,9.)); c *= .93+.12*d; c = mix(c, c*vec3(.80,.72,.60), smoothstep(.6,.86,e*.55+d*.5)*.4); float mud = smoothstep(-.35,-1.05,P.y+(d-.5)*.7); c = mix(c, vec3(.27,.185,.11)*(.7+.5*d), mud*.42); float ru = smoothstep(.66,.76,f3(P*3.1+9.))*smoothstep(-.4,-.95,P.y); c = mix(c, vec3(.23,.075,.02), ru*.6); gRough = mix(.34,.75,max(mud,ru*.8)) + .1*d; gMetal = .05; } }

@@ -36,7 +36,7 @@ function sculptBody(i) {
   if (O.kind === 'gown') parts.push(paint(surfaceNet((x, y, z) => { const t = clamp((1.06 - y) / 0.66, 0, 1), a = Math.atan2(z, x), r = lerp(0.24, 0.34, t) + 0.012 * t * Math.sin(a * 11); return Math.max((Math.hypot(x, z * 1.15) - r) * 0.85, y - 1.06, 0.36 - y); }, [-0.42, 0.3, -0.42], [0.42, 1.1, 0.42], 0.014), O.top, CLOTH));
   const g = mergeGeometries(parts), p = g.attributes.position, si = new Uint16Array(p.count * 4), sw = new Float32Array(p.count * 4), kin = BONES.map((q, n) => [n, q[1], ...BONES.map((r, m) => (r[1] === n ? m : -1))].filter((q) => q >= 0));
   for (let v = 0; v < p.count; v++) { const x = p.getX(v), y = p.getY(v), z = p.getZ(v); let D = segs.map((f, n) => f(x, y, z) - rad[n]); if (y < 0.6) for (const [n, s] of [[7, -1], [8, -1], [9, 1], [10, 1]]) if (Math.sign(x) !== s) D[n] = 9; if (O.kind === 'gown' && y < 0.95 && Math.abs(x) < 0.42 && y > 0.3) { D[0] -= 0.04; } let m = 0; for (let n = 1; n < 11; n++) if (D[n] < D[m]) m = n; const L = kin[m].map((n) => [n, Math.exp(-(D[n] - D[m]) / 0.022)]).sort((q, r) => r[1] - q[1]).slice(0, 4); const S = L.reduce((q, r) => q + r[1], 0); L.forEach(([n, w], k) => { si[v * 4 + k] = n; sw[v * 4 + k] = w / S; }); }
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); const out = { g, sh, el, hip, kn }; bodyCache.set(i, out); return out;
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); const out = { g: slim(g, 0.0015), sh, el, hip, kn }; bodyCache.set(i, out); return out;
 }
 function sculptHead(i) {
   if (headCache.has(i)) return headCache.get(i); const fem = !!BUILD[i][3], sk = new THREE.Color(SKIN[i]), heavy = BUILD[i][1] > 0.04 ? 1 : 0, jw = (fem ? 0.056 : 0.066) + heavy * 0.008, ns = [1.25, 0.85, 1.05, 1.1, 0.8, 0.95, 0.9][i];
@@ -56,5 +56,5 @@ function sculptHead(i) {
   if (hf) parts.push(paint(surfaceNet(hf, [-0.16, -0.05, -0.15], [0.16, 0.33, 0.21], 0.0072), hr, HAIR));
   if (i === 0 || i === 2) { const th = i === 0 ? 0.013 : 0.02, bf = (x, y, z) => { const j = Math.max(base(x, y, z) - th - st(x, y, z, 0.0025), y - (0.052 + clamp(z + 0.075, 0, 0.14) * 0.55), z - 0.022, -sdEll([0, 0.05, -0.125], [0.024, 0.0125, 0.04])(x, y, z)), m = Math.min(sdCap([0, 0.0685, -0.117], [-0.034, 0.057, -0.1], 0.0085, 0.006)(x, y, z), sdCap([0, 0.0685, -0.117], [0.034, 0.057, -0.1], 0.0085, 0.006)(x, y, z)); return smin(j, m, 0.006); }; parts.push(paint(surfaceNet(bf, [-0.12, -0.04, -0.16], [0.12, 0.14, 0.06], 0.0056), hr, HAIR)); }
   if (i === 3) parts.push(paint(surfaceNet(blend([sdCap([0, 0.0685, -0.116], [-0.03, 0.06, -0.102], 0.006, 0.0035), sdCap([0, 0.0685, -0.116], [0.03, 0.06, -0.102], 0.006, 0.0035)], 0.004), [-0.05, 0.04, -0.14], [0.05, 0.09, -0.08], 0.0036), hr, HAIR));
-  const g = mergeGeometries(parts.map((q) => q)); headCache.set(i, g); return g;
+  const g = mergeGeometries(parts.map((q) => q)); const lg = slim(g, 0.0008); headCache.set(i, lg); return lg;
 }
