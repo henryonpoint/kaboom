@@ -712,3 +712,11 @@ const Lod = {
     for (const a of this.A) { v.setFromMatrixPosition(a.m.matrixWorld); const d = v.distanceTo(p); a.m.geometry = d < 22 ? a.near : a.far; a.m.castShadow = d < 60; }
   },
 };
+
+// The heavy tidying happens a little at a time while the title is up, so the game opens sooner. Shapes look the same before and after.
+const Tidy = {
+  q: [],
+  add(root, err, min) { root.traverse((m) => { const g = m.geometry; if (g && g.attributes && g.attributes.mg && !m.isInstancedMesh && !m.isSkinnedMesh && !g.userData.lite) this.q.push([m, err, min]); }); this.q.sort((a, b) => a[1] - b[1]); },
+  // anything big still waiting when play begins is done in one go, so there is never a hitch while driving
+  update() { if (!this.q.length) return; const t = performance.now(); let n = 0; if (G.mode === 'play' && !this.big) { this.big = 1; const b = this.q.filter((e) => tris(e[0].geometry) > 4000), r = this.q.filter((e) => tris(e[0].geometry) <= 4000); this.q = [...b, ...r]; n = b.length; } while (this.q.length && (n-- > 0 || performance.now() - t < 5)) { const [m, err, min] = this.q.shift(), g = m.geometry; if (g.userData.lite) continue; let q = slimCache.get(g); if (!q) { q = tris(g) > min ? slim(g, err) : g.index ? g : weld(g); q.userData.lite = 1; slimCache.set(g, q); } if (q !== g) { m.geometry = q; if (!q.boundingSphere) q.boundingSphere = g.boundingSphere; g.dispose(); } } },
+};

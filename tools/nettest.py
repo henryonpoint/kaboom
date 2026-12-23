@@ -15,6 +15,7 @@ with T() as t:
     b.evaluate('G.me.sit(1)'); both(.6); print('seats',J(a,'G.seats'),J(b,'G.seats')); b.evaluate("G.me.pitch=-.25;G.me.primary()"); both(2.2); print('booms',J(a,'G.S.booms'),J(b,'G.S.booms'))
     b.evaluate("G.act({c:'form',f:'boat'})"); both(3.5); print('form',J(a,'G.S.form'),J(b,'G.S.form')); a.evaluate("G.Keys.clear();G.net.say('hello crew')"); both(.5); print('chat on b:',b.evaluate("document.getElementById('chat').innerText"))
     b.evaluate("G.me.stand();G.me.yaw=2.6;G.me.pos.set(-.6,-.75,-.3)"); both(.6); a.evaluate("G.me.stand();G.me.pos.set(.6,-.75,1.6);G.me.yaw=.6"); both(1); step(a,.01); step(b,.01); shot(a,'n_a'); shot(b,'n_b')
+    b.evaluate("G.act({c:'tune'});G.me.dance()"); a.evaluate("G.S.hitch={i:2,x:G.Vehicle.pos.x,y:1,z:9,to:0,on:1,m:80,t:0,d:200}"); both(.7); print('radio',J(a,'G.S.radio'),J(b,'G.S.radio'),'a sees b dancing',J(a,'[...G.players.values()].map(r=>r.emo)'),'b sees rider',J(b,'G.S.hitch&&G.S.hitch.on')); a.evaluate('G.S.hitch=null')
     b.evaluate("G.act({c:'grab',id:G.cargo.find(c=>c.type==='duck').id})"); both(1); print('b holds',J(b,"[!!G.me.holding(),G.cargo.find(c=>c.type==='duck').held]"),'a duck held by',J(a,"typeof G.cargo.find(c=>c.type==='duck').held"))
     a.close(); 
     for i in range(110): step(b,.1,draw=False); b.wait_for_timeout(100)

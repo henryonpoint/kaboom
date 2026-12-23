@@ -17,6 +17,8 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 - Punching, carrying and throwing crew mates is `Brawl` in `25_things.js`: host decides, never costs crew health, people in seats are safe, a carried player can always wriggle free, and the host can switch it off in Settings. Check with `python3 tools/fighttest.py`.
 - Speed: every painted shape goes through `lighten` / `slim` in `39_slim.js` (meshoptimizer 1.3, MIT, inlined), which shares corners and drops triangles that change nothing visible; `Lod` hides small far things and swaps far animals. Keep new models going through it. Noise in shaders is one read of a small 3D texture (`U.nz`); any material using `NOISE` needs the `uNz` uniform. Point lights are skipped where they do not reach. `Game.adapt` lowers resolution, shadows, grass and distance by itself when the frame rate is low.
 - Races (`26_more.js`, added to `SKY`), paint (`PAINTS`), fishing (`Fishing`, `Rod`), day and night (`Night` in `47_extras.js`) and trophies (`Trophy`, kept in the browser). Night must stay readable. Check races, fish and paint with `node tools/simtest.mjs races` (all must finish).
+- Hitchhikers (`Hitch`), rain (`rainAt`), the saucer (`Ufo`), radio stations and dances are in `27_fun.js` (rules) and `49_fun_art.js` (pictures and tunes). Rain is worked out from the shared clock, never sent; it may loosen fast corners but never climbing grip, so add the word `rain` to any simtest mode after touching it (`full 0 rain` and `full 2 rain` must say FINISHED). The saucer only comes at night, lifts at most about 10 m, never moves the vehicle along the map, and leaves by itself. B on foot dances, N aboard changes the radio. Check with `node tools/simtest.mjs fun`.
+- Leaves, grass and soil use `matte` shading in `40_art_kit.js` (no highlights, much cheaper). `Game.top` limits sharpness by total pixels. `Tidy` in `39_slim.js` simplifies shapes in small steps after the title appears; never put that work back into start-up.
 - Never put a field called `k` in the data of `Sim.fx`: it overwrites the event name.
 - Fires must stay rare: hard crashes and close blasts only, never at random on a healthy vehicle, and at most one every 40 s (`addProblem`). At full throttle the plane must lift off by itself in about 3 s, on land and water: check with `node tools/simtest.mjs takeoff`.
 - The octopus grabs once per trip and always lets go: three honks, or 18 s, or leaving boat form (`simtest.mjs octopus`).
@@ -30,7 +32,7 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 
 ## Testing
 
-- `tools/simtest.mjs full|plane|takeoff|shore|octopus|crates|races|fly|forms [hub] [-v]`: real physics and rules in Node, no picture. Fast.
+- `tools/simtest.mjs full|plane|takeoff|shore|octopus|crates|races|fun|fly|forms [hub] [-v]`: real physics and rules in Node, no picture. Fast.
 - `tools/nettest.py`: two players in two tabs over the room code.
 - `tools/t.py`: helpers for headless screenshots (`step`, `shot`). `KB_LIB` points at a node_modules with three and cannon-es. No GPU in the cloud container, so never judge frame rate there.
 - URL options: `?auto&cp=2` starts at hub 2, `?q=low|medium|high`, `?net=local` plays between tabs, `?relay=ws://host:port` uses `relay.mjs`.

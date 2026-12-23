@@ -18,9 +18,9 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 const IS_TOUCH = QS.has('touch') || (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches);
 const Settings = {
-  quality: IS_TOUCH ? 'low' : 'high', volume: 0.7, music: true, name: '', hat: 0, color: 0, sens: 1, seatCam: 'first', fight: 'on', meter: 0, sky: 'cycle',
+  quality: IS_TOUCH ? 'low' : 'high', volume: 0.7, music: true, name: '', hat: 0, color: 0, sens: 1, seatCam: 'first', fight: 'on', meter: 0, sky: 'cycle', rain: 'on',
   load() { try { Object.assign(this, JSON.parse(localStorage.getItem('kaboom.settings') || '{}')); } catch (e) { /* no storage */ } if (QS.get('q')) this.quality = QS.get('q'); if (!this.name) this.name = pick(['Biscuit', 'Turnip', 'Waffles', 'Noodle', 'Pickle', 'Gravy', 'Dumpling', 'Sprocket']) + (10 + Math.floor(Math.random() * 90)); },
-  save() { try { const { quality, volume, music, name, hat, color, sens, seatCam, fight, meter, sky } = this; localStorage.setItem('kaboom.settings', JSON.stringify({ quality, volume, music, name, hat, color, sens, seatCam, fight, meter, sky })); } catch (e) { /* no storage */ } },
+  save() { try { const { quality, volume, music, name, hat, color, sens, seatCam, fight, meter, sky, rain } = this; localStorage.setItem('kaboom.settings', JSON.stringify({ quality, volume, music, name, hat, color, sens, seatCam, fight, meter, sky, rain })); } catch (e) { /* no storage */ } },
 };
 Settings.load();
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);

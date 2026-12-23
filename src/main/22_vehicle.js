@@ -173,7 +173,7 @@ const CONTROLLERS = {
     },
   },
 };
-Vehicle.wheels = function (dt, S, drive, brake, gripK, accel) {
+Vehicle.wheels = function (dt, S, drive, brake, gripK, accel) { const wet = 1 - 0.3 * rainAt(G.time) * smooth(6, 12, Math.abs(this.speed)); // rain makes fast corners slide. It must never take away climbing grip
   const b = this.body; let on = 0;
   for (let i = 0; i < 4; i++) {
     const W = WHEELS[i]; _r.set(W[0], W[1], W[2]).applyQuaternion(this.q); const ax = this.pos.x + _r.x, ay = this.pos.y + _r.y, az = this.pos.z + _r.z;
@@ -186,7 +186,7 @@ Vehicle.wheels = function (dt, S, drive, brake, gripK, accel) {
     const vf = _v.dot(fx), vs = _v.dot(sx), mu = gripAt(ax, az) * gripK * (_n.y < 0.8 ? 0.35 : 1);
     let Ff = -vf * 26, Fs = -vs * MASS * 2.1; if (!W[3]) Ff += drive * accel * MASS * 0.5;
     if (brake) Ff -= clamp(vf * 900, -1, 1) * brake * MASS * 2.2; else if (!drive && Math.abs(vf) < 0.6) Ff -= vf * 1500;
-    const maxF = mu * N * (W[3] ? 1.0 : brake > 0.9 ? 0.55 : 0.95), len = Math.hypot(Ff, Fs); if (len > maxF) { Ff *= maxF / len; Fs *= maxF / len; }
+    const maxF = mu * N * (W[3] ? 1.0 : brake > 0.9 ? 0.55 : 0.95), len = Math.hypot(Ff, Fs); if (len > maxF) { Ff *= maxF / len; Fs *= maxF / len; } Fs = clamp(Fs, -maxF * wet, maxF * wet);
     _r.y += -0.35; b.applyForce(new CANNON.Vec3(_n.x * N, _n.y * N, _n.z * N), cv(_r)); _r.y += 0.7; b.applyForce(new CANNON.Vec3(fx.x * Ff + sx.x * Fs, fx.y * Ff + sx.y * Fs, fx.z * Ff + sx.z * Fs), cv(_r));
   }
   this.spin += (this.speed / WHEEL_R + (drive && gripAt(this.pos.x, this.pos.z) < 0.5 && this.speed < 5 ? drive * 14 : 0)) * dt; return on;

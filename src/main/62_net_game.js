@@ -10,7 +10,7 @@ G.myKey = () => (G.isHost() ? 'me' : 'n' + G.myNid());
 G.seatTaken = (i) => { const n = G.seats[i]; return !!n && n !== G.myNid(); };
 class Remote {
   constructor(nid, id, name) { this.nid = nid; this.id = id; this.name = name; this.f = 'v'; this.pos = V3(0, FLOOR, 1); this.to = V3(0, FLOOR, 1); this.yaw = 0; this.yawTo = 0; this.pitch = 0; this.seat = -1; this.bonk = 0; this.hat = 0; this.color = 0; this.move = 0; this.drive = { x: 0, y: 0, up: 0, brake: 0 }; this.hold = [0, 0, 0]; this.seen = 0; this.bubble = null; }
-  update(dt) { if (this.pos.distanceTo(this.to) > 6) this.pos.copy(this.to); const k = 1 - Math.exp(-14 * dt), b = this.pos.clone(); this.pos.lerp(this.to, k); this.yaw += angDiff(this.yaw, this.yawTo) * k; this.move = damp(this.move, this.pos.distanceTo(b) / Math.max(dt, 0.001), 10, dt); }
+  update(dt) { if (this.pos.distanceTo(this.to) > 6) this.pos.copy(this.to); const k = 1 - Math.exp(-14 * dt), b = this.pos.clone(); this.pos.lerp(this.to, k); this.yaw += angDiff(this.yaw, this.yawTo) * k; if (this.move > 1) this.emo = 0; this.move = damp(this.move, this.pos.distanceTo(b) / Math.max(dt, 0.001), 10, dt); }
 }
 G.net = {
   t: 0, st: 0, lastState: '', buf: [], clock: 0, started: false,

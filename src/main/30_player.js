@@ -38,7 +38,7 @@ class Player {
     if (this.f === 'w') { const d = this.pos.distanceTo(Vehicle.pos); if (d > 150 || this.pos.y < -40) { this.climbIn(); FX.play({ k: 'yoink' }); } }
   }
   // somebody is carrying me: hang in their arms until thrown, dropped or wriggled free
-  ridden(dt) {
+  ridden(dt) { if (this.emo && (this.seat >= 0 || this.bonk > 0 || Math.hypot(this.move.x, this.move.y) > 0.3 || Brawl.carriedBy(G.myNid()))) { this.emo = 0; act({ c: 'emote', n: 0 }); }
     const a = this.looseT > 0 || this.seat >= 0 ? 0 : Brawl.carriedBy(G.myNid()), r = a && G.players.get(a); this.rider = r ? a : 0; if (!r) return false;
     if (r.f !== this.f) { if (r.f === 'v') this.toV(); else this.toW(); } this.pos.set(r.pos.x - Math.sin(r.yaw) * 0.55, r.pos.y + 0.12, r.pos.z - Math.cos(r.yaw) * 0.55); this.vel.set(0, 0, 0); this.gr = false; if (this.wantJump) { this.wantJump = false; this.wiggle(); } return true;
   }
@@ -136,6 +136,7 @@ class Player {
     const t = this.target; if (t && t.grab) (t.go || t.pick)(); else if (t && t.mate) this.punch(t.mate); else this.shove();
   }
   aimW() { if (this.cam === 'chase') return UI.camera.getWorldDirection(V3()).add(V3(0, 0.12, 0)); return this.lookW(V3()); }
+  dance() { if (this.seat >= 0 || this.rider || this.bonk > 0) return; this.emo = ((this.emo || 0) % DANCES.length) + 1; this.tool = ''; this.fish = null; UI.toast(DANCES[this.emo - 1]); act({ c: 'emote', n: this.emo }); }
   punch(n) { if (G.time - (this.punT || -9) < 0.32) return; this.punT = G.time; const l = this.look(V3()), L = Math.hypot(l.x, l.z) || 1; FX.play({ k: 'swing' }); act({ c: 'punch', to: n, x: l.x / L, z: l.z / L }); }
   shove() { if (this.rider || this.bonk > 0) return; FX.play({ k: 'swing' }); const l = this.look(V3()); for (const r of G.players.values()) if (r.f === this.f && r.pos.distanceTo(this.pos) < 2 && r.pos.clone().sub(this.pos).normalize().dot(l) > 0.4) { act({ c: 'shove', to: r.nid, x: l.x * 7, z: l.z * 7 }); return; } }
 }

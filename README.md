@@ -31,6 +31,8 @@ Networking is the BlockfrontX system: public relays introduce the players, then 
 
 Gold hoops start races for the RV and the boat and ring courses for the plane. Press E by deep water to fish. Any shop repaints the camper. The sun sets after a few minutes and the headlights come on. Trophies are kept in your browser.
 
+Also new: hitchhikers with opinions (stop next to them, keep them happy, get stars and a fare), rain with working wipers and slippery roads, a flying saucer at night (three bombs bring it down), three dances (B on foot), and a cabin radio with five stations (N aboard).
+
 ## For developers
 
 Read `docs/DESIGN.md`. Sources are in `src/`; `node build.mjs` writes `index.html`. GitHub Pages serves the `main` branch, so pushing it publishes the game.

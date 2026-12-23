@@ -1,11 +1,11 @@
 // The look: painterly but grounded. Warm low sun, long soft shadows, wood, cloth, skin and sandstone, no ink lines.
 // Shapes are built from code; one shared material paints them. Every vertex carries a grain direction and a material id,
 // and the shader turns that into wood grain, carpet, skin, metal or rock in object space, so nothing needs a texture file.
-const QUAL = { low: { shadow: 1024, dpr: 1.25, grass: 900, far: 760, lod: 90, half: 34 }, medium: { shadow: 2048, dpr: 1.5, grass: 2200, far: 1100, lod: 170, half: 42 }, high: { shadow: 4096, dpr: 2, grass: 4200, far: 1700, lod: 240, half: 50 } };
+const QUAL = { low: { shadow: 1024, dpr: 1.25, grass: 900, far: 760, lod: 90, half: 34 }, medium: { shadow: 2048, dpr: 1.5, grass: 2200, far: 1100, lod: 170, half: 42 }, high: { shadow: 3072, dpr: 2, grass: 4200, far: 1700, lod: 240, half: 50 } };
 const AUTO = { n: 0 }; // steps taken by itself when the machine cannot keep up: 1 cheaper shadows, 2 less grass and shorter views
 const Q = () => { const q = QUAL[Settings.quality] || QUAL.high, n = AUTO.n; return n ? { ...q, shadow: Math.max(1024, q.shadow / 2), half: q.half * 0.85, ...(n > 1 ? { grass: q.grass * 0.4 | 0, lod: q.lod * 0.7, far: Math.max(700, q.far * 0.75) } : {}) } : q; };
 const PAINT = 0, WOOD = 1, CLOTH = 2, FLESH = 3, METAL = 4, STONE = 5, RUBBER = 6, HAIR = 7;
-const U = { pa: { value: V3(0.042, 0.15, 0.13) }, pb: { value: V3(0.56, 0.235, 0.035) }, pc: { value: V3(0.8, 0.72, 0.545) }, time: { value: 0 }, wind: { value: 1 }, car: { value: new THREE.Matrix4().makeTranslation(0, 1e6, 0) } };
+const U = { wet: { value: 0 }, pa: { value: V3(0.042, 0.15, 0.13) }, pb: { value: V3(0.56, 0.235, 0.035) }, pc: { value: V3(0.8, 0.72, 0.545) }, time: { value: 0 }, wind: { value: 1 }, car: { value: new THREE.Matrix4().makeTranslation(0, 1e6, 0) } };
 // Lights that do not reach a pixel cost it nothing, and neither does the sun on the shaded side (stock three.js works them all out).
 { const C = THREE.ShaderChunk, k = 'lights_fragment_begin'; let n = 0; C[k] = C[k].replace(/RE_Direct\( directLight,/g, (m) => (n++ < 2 ? 'if ( directLight.visible ) ' : '') + m).replace('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', 'directLight.color *= ( receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getShadow( directionalShadowMap'); }
 // Grain, dirt, bark and clouds all come from this noise. One look into a small 3D texture replaces eight hashes per call.
@@ -14,6 +14,16 @@ U.nz = { value: (() => { const S = 32, d = new Uint8Array(S * S * S), r = RNG(42
 const NOISE = `uniform highp sampler3D uNz;
 float n3(vec3 x){ vec3 i = floor(x), f = x - i; f = f*f*(3.-2.*f); return texture(uNz, (mod(i, 32.) + f + .5)*.03125).r; }
 float f3(vec3 p){ return n3(p)*.6+n3(p*2.3+7.)*.27+n3(p*5.1+3.)*.13; }\n`;
+// Rough things (leaves, grass, soil) have no highlight worth paying for: light them with plain soft shading, a fraction of the work.
+const matte = (f) => f.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+void MatteDirect(const in IncidentLight l, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial m, inout ReflectedLight r){ r.directDiffuse += saturate(dot(n, l.direction))*l.color*BRDF_Lambert(m.diffuseColor); }
+void MatteSky(const in vec3 rad, const in vec3 irr, const in vec3 crad, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial m, inout ReflectedLight r){ r.indirectDiffuse += irr*RECIPROCAL_PI*m.diffuseColor; }
+#undef RE_Direct
+#define RE_Direct MatteDirect
+#undef RE_IndirectSpecular
+#define RE_IndirectSpecular MatteSky`).replace('#include <lights_fragment_maps>', `#if defined( USE_ENVMAP ) && defined( STANDARD ) && defined( ENVMAP_TYPE_CUBE_UV )
+iblIrradiance += getIBLIrradiance( geometryNormal );
+#endif`);
 function std(o = {}, extra, key) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, ...o });
   m.onBeforeCompile = (s) => {
@@ -115,6 +125,6 @@ class Leaves { // builds card clusters: position, uv, colour and a soft outward 
 }
 function leafMat(sway, key) {
   const m = new THREE.MeshStandardMaterial({ map: LEAF, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85 });
-  m.onBeforeCompile = (s) => { s.uniforms.uTime = U.time; s.uniforms.uCar = U.car; /* nothing grows inside the cabin */ s.vertexShader = 'uniform float uTime; uniform mat4 uCar; varying vec3 vCar;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n' + sway + '\nvCar = (uCar*modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvCar = (uCar*modelMatrix*vec4(transformed,1.)).xyz;\n#endif'); s.fragmentShader = 'varying vec3 vCar;\n' + s.fragmentShader.replace('#include <map_fragment>', 'if (abs(vCar.x) < 1.8 && abs(vCar.z + .15) < 4.65 && vCar.y > -1. && vCar.y < 1.7) discard;\n#include <map_fragment>').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <opaque_fragment>', 'float back = pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.); outgoingLight += diffuseColor.rgb*directionalLights[0].color*vec3(.13,.15,.03)*back;\n#include <opaque_fragment>'); };
+  m.onBeforeCompile = (s) => { s.uniforms.uTime = U.time; s.uniforms.uCar = U.car; /* nothing grows inside the cabin */ s.vertexShader = 'uniform float uTime; uniform mat4 uCar; varying vec3 vCar;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n' + sway + '\nvCar = (uCar*modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvCar = (uCar*modelMatrix*vec4(transformed,1.)).xyz;\n#endif'); s.fragmentShader = 'varying vec3 vCar;\n' + s.fragmentShader.replace('#include <map_fragment>', 'if (abs(vCar.x) < 1.8 && abs(vCar.z + .15) < 4.65 && vCar.y > -1. && vCar.y < 1.7) discard;\n#include <map_fragment>').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <opaque_fragment>', 'float back = pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.); outgoingLight += diffuseColor.rgb*directionalLights[0].color*vec3(.13,.15,.03)*back;\n#include <opaque_fragment>'); s.fragmentShader = matte(s.fragmentShader); };
   m.customProgramCacheKey = () => 'leaf' + key; return m;
 }
