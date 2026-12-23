@@ -713,10 +713,27 @@ const Lod = {
   },
 };
 
+// Shapes that are built once and then shared: every townsperson, crate and snowball after the first costs nothing and leaves nothing behind.
+const Parts = new Map();
+function part(key, make) { let m = Parts.get(key); if (!m) Parts.set(key, m = lighten(make())); return m.clone(); }
+// One paint material used by still, repeated and moving shapes makes three.js look its shader up again at every change of kind.
+// Give each kind its own copy (same look, same shader) and that work disappears. Call it on anything new that goes into the scene.
+const Vary = {
+  M: {}, D: {},
+  on(root) { root.traverse((m) => { if (!m.isMesh) return; const k = (m.isInstancedMesh ? (m.instanceColor ? 'C' : 'I') : m.isSkinnedMesh ? 'S' : 'M') + (m.receiveShadow ? 1 : 0), t = m.material; if (k === 'M1') return; if (t === MAT) m.material = this.M[k] ||= std(); if (m.castShadow && !m.customDepthMaterial && t.isMaterial && !t.map && !t.alphaMap && !t.alphaTest) m.customDepthMaterial = this.D[k] ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); }); return root; },
+};
+// The few things of a long list that are close by, looked up again only after moving 12 m.
+const Near = {
+  m: new Map(),
+  get(L, x, z) { let q = this.m.get(L); if (!q) this.m.set(L, q = { x: 1e9, z: 0, n: -1, L: [] }); if (q.n !== L.length || Math.abs(q.x - x) + Math.abs(q.z - z) > 12) { q.x = x; q.z = z; q.n = L.length; q.L = L.filter((t) => Math.abs(t.x - x) < (t.rad || 0) + 22 && Math.abs(t.z - z) < (t.rad || 0) + 22); } return q.L; },
+};
+
 // The heavy tidying happens a little at a time while the title is up, so the game opens sooner. Shapes look the same before and after.
 const Tidy = {
   q: [],
   add(root, err, min) { root.traverse((m) => { const g = m.geometry; if (g && g.attributes && g.attributes.mg && !m.isInstancedMesh && !m.isSkinnedMesh && !g.userData.lite) this.q.push([m, err, min]); }); this.q.sort((a, b) => a[1] - b[1]); },
   // anything big still waiting when play begins is done in one go, so there is never a hitch while driving
-  update() { if (!this.q.length) return; const t = performance.now(); let n = 0; if (G.mode === 'play' && !this.big) { this.big = 1; const b = this.q.filter((e) => tris(e[0].geometry) > 4000), r = this.q.filter((e) => tris(e[0].geometry) <= 4000); this.q = [...b, ...r]; n = b.length; } while (this.q.length && (n-- > 0 || performance.now() - t < 5)) { const [m, err, min] = this.q.shift(), g = m.geometry; if (g.userData.lite) continue; let q = slimCache.get(g); if (!q) { q = tris(g) > min ? slim(g, err) : g.index ? g : weld(g); q.userData.lite = 1; slimCache.set(g, q); } if (q !== g) { m.geometry = q; if (!q.boundingSphere) q.boundingSphere = g.boundingSphere; g.dispose(); } } },
+  // the seven kinds of people take a moment to sculpt: do it on the title screen or while parked, not on the first drive into town
+  jobs: [0, 1, 2, 3, 4, 5, 6].flatMap((i) => [() => sculptBody(i), () => sculptHead(i), () => Crew.drop(Crew.build({ color: i, hat: i % 6 }))]), jT: 0,
+  update(dt = 0) { if (this.jobs.length && !this.q.length && (this.jT += dt) > 0.5 && (G.mode === 'title' || Vehicle.vel.length() < 0.7)) { this.jT = 0; this.jobs.shift()(); return; } if (!this.q.length) return; const t = performance.now(); let n = 0; if (G.mode === 'play' && !this.big) { this.big = 1; const b = this.q.filter((e) => tris(e[0].geometry) > 4000), r = this.q.filter((e) => tris(e[0].geometry) <= 4000); this.q = [...b, ...r]; n = b.length; } while (this.q.length && (n-- > 0 || performance.now() - t < 5)) { const [m, err, min] = this.q.shift(), g = m.geometry; if (g.userData.lite) continue; let q = slimCache.get(g); if (!q) { q = tris(g) > min ? slim(g, err) : g.index ? g : weld(g); q.userData.lite = 1; slimCache.set(g, q); } if (q !== g) { m.geometry = q; if (!q.boundingSphere) q.boundingSphere = g.boundingSphere; g.dispose(); } } },
 };

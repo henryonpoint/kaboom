@@ -24,6 +24,9 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 - `ROCK_SEED` in `20_sim_world.js` fixes the rocks on the delivery route. Do not change it without running `full 0` and `full 2`: some layouts block the river.
 - `Settings.from` picks where a trip starts (`STARTS` in `90_main.js`); `S.home` is where the crew wakes up after a wreck in the new lands.
 - Leaves, grass and soil use `matte` shading in `40_art_kit.js` (no highlights, much cheaper). `Game.top` limits sharpness by total pixels. `Tidy` in `39_slim.js` simplifies shapes in small steps after the title appears; never put that work back into start-up.
+- Nothing may be built from scratch each time it appears. People parts, hats and cargo go through `part(key, make)` in `39_slim.js` (built once, then shared) and leave through `Crew.drop`. New meshes using `MAT` that are skinned, instanced or do not receive shadows need `Vary.on(root)`. Look near a point with `Near.get(list, x, z)`, never by looping over all of `TREES` or `SOLIDS` each frame. To check for leaks, drive between towns a few times: `renderer.info.memory.geometries` must stop growing.
+- Hidden top level objects do not get their world position updated (`Game.still`); it happens in the frame they are shown.
+- Most lines here are long, so never put a `//` comment in the middle of one: it switches off the rest of the line. Use `/* */`.
 - Never put a field called `k` in the data of `Sim.fx`: it overwrites the event name.
 - Fires must stay rare: hard crashes and close blasts only, never at random on a healthy vehicle, and at most one every 40 s (`addProblem`). At full throttle the plane must lift off by itself in about 3 s, on land and water: check with `node tools/simtest.mjs takeoff`.
 - The octopus grabs once per trip and always lets go: three honks, or 18 s, or leaving boat form (`simtest.mjs octopus`).
