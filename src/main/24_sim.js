@@ -3,7 +3,7 @@
 const SEATS = [[-0.8, FLOOR, -2.85, 0], [0.8, FLOOR, -2.85, 0], [-1.1, FLOOR, -0.02, 0], [-1.1, FLOOR, -1.74, Math.PI]];
 const PROB_SPOTS = { fire: [[1.33, -0.1, 2.75], [1.36, 0.2, -0.35], [-1.5, 0.5, 0.95], [0.2, 1.1, 3.2], [-1.2, -0.2, 3.3]], leak: [[0.5, FLOOR, -1.9], [0.1, FLOOR, -0.5], [0.5, FLOOR, 0.9], [0.2, FLOOR, 2.2], [0.3, FLOOR, 3.6]] };
 const TF_TIME = 2.2;
-const newState = () => ({ form: 'rv', tf: null, hp: 100, fuel: 100, water: 0, health: 100, stam: 100, cp: 0, burgers: 3, coffee: 3, kits: 2, gate: 0, door: 1, probs: [], cake: 100, tips: 0, winch: { f: null, r: null }, anchor: false, gear: 1, auto: true, viol: 0, cruise: false, stall: 0, cough: 0, gust: 0, won: 0, t0: 0, rings: 0, octo: null, crew: 1, falls: 0, booms: 0, rub: 0, up: { eng: 0, tank: 0, arm: 0, boom: 0 }, found: 0, gn: 0, shacks: 0, job: null, done: 0, sky: null, skyWon: 0 });
+const newState = () => ({ form: 'rv', tf: null, hp: 100, fuel: 100, water: 0, health: 100, stam: 100, cp: 0, burgers: 3, coffee: 3, kits: 2, gate: 0, door: 1, probs: [], cake: 100, tips: 0, winch: { f: null, r: null }, anchor: false, gear: 1, auto: true, viol: 0, cruise: false, stall: 0, cough: 0, gust: 0, won: 0, t0: 0, rings: 0, octo: null, crew: 1, falls: 0, booms: 0, rub: 0, up: { eng: 0, tank: 0, arm: 0, boom: 0 }, found: 0, gn: 0, shacks: 0, job: null, done: 0, sky: null, skyWon: 0, octoRan: 0 });
 const LINES = {
   start: "KaBoom Moving and Storage, this is Doreen. One cake. One grandma. She turns one hundred today. Do not drop it.",
   hub1: 'Tunnel cleared! That is Goose Lake ahead. Try the boat button before you get wet. Or after. I am not your mother.',
@@ -194,9 +194,9 @@ const Sim = {
   },
   // the thing in the ocean: grabs the boat until somebody honks at it enough
   octopus(dt, x, V, S) {
-    if (S.octo) { const o = S.octo; o.t += dt; if (this.hornN) { o.h -= this.hornN; this.hornN = 0; } o.x = V.pos.x; o.z = V.pos.z; V.body.velocity.x *= 1 - dt * 1.7; V.body.velocity.z *= 1 - dt * 1.7; V.body.angularVelocity.y += dt * Math.sin(o.t * 1.3) * 1.5; if (o.t > 2 && Math.random() < dt * 0.3 * this.crewScale()) { this.addProblem('leak'); this.fx('slam', {}); V.body.velocity.y += 2.5; }
-      if (o.h <= 0 || o.t > 40) { S.octo = null; this.octoDone = S.cp; this.fx('octogone', {}); this.say('Ha! It went to tell its manager.', 'octo2', 5); } }
-    else { this.hornN = 0; if (S.form === 'boat' && x > 2790 && x < 2850 && this.octoDone !== 'run' + S.t0) { this.octoDone = 'run' + S.t0; S.octo = { t: 0, h: 4, x, z: V.pos.z }; this.fx('octo', {}); this.say('It has you! Honk! Honk at it! It hates that!', 'octo', 5); } }
+    if (S.octo) { const o = S.octo; o.t += dt; if (this.hornN) { o.h -= this.hornN; this.hornN = 0; if (o.h > 0) this.fx('octohurt', { h: Math.ceil(o.h) }); } o.x = V.pos.x; o.z = V.pos.z; const hg = Math.max(0, 1.7 - o.t * 0.06); V.body.velocity.x *= 1 - dt * hg; V.body.velocity.z *= 1 - dt * hg; V.body.angularVelocity.y += dt * Math.sin(o.t * 1.3) * 1.5; if (o.t > 2 && Math.random() < dt * 0.3 * this.crewScale()) { this.addProblem('leak'); this.fx('slam', {}); V.body.velocity.y += 2.5; }
+      if (o.h <= 0 || o.t > 18 || S.form !== 'boat') { S.octo = null; this.fx('octogone', {}); this.say('Ha! It went to tell its manager.', 'octo2', 5); } }
+    else { this.hornN = 0; if (S.form === 'boat' && x > 2790 && x < 2850 && !S.octoRan) { S.octoRan = 1; S.octo = { t: 0, h: 3, x, z: V.pos.z }; this.fx('octo', {}); this.say('It has you! Honk three times! It hates that!', 'octo', 5); } }
   },
   // ---------------------------------------------------------------- one frame of authority
   driverInput(dt) {

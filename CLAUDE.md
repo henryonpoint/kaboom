@@ -11,6 +11,7 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 - The crew are round and chubby (Henry asked for this). Animals are realistic, sculpted in `45_animals.js`; do not go back to simple spheres.
 - The wild country around the route is in `11_wild.js` (peaks, lakes, rivers, roads, PLACES), `21_places.js` (what stands where, solids included), `25_things.js` (jobs, shop, gnomes, sky courses) and `45z_wild_art.js` (models). The delivery route itself must stay as it is. Lists that travel by index over the network (trees, barrels, shacks, gnomes) must be the same on every quality setting.
 - Fires must stay rare: hard crashes and close blasts only, never at random on a healthy vehicle, and at most one every 40 s (`addProblem`). At full throttle the plane must lift off by itself in about 3 s, on land and water: check with `node tools/simtest.mjs takeoff`.
+- The octopus grabs once per trip and always lets go: three honks, or 18 s, or leaving boat form (`simtest.mjs octopus`).
 - Runtime dependencies: three 0.180.0 and cannon-es 0.20.0 from jsdelivr. Everything else is generated in code.
 - `src/main/60_net_transport.js` comes from BlockfrontX. Fix bugs in both.
 - Original characters only. No blood: people get bonked and see stars, cows bounce.
