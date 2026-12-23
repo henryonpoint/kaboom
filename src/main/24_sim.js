@@ -18,7 +18,7 @@ const Sim = {
   fx(k, d = {}, local) { const e = { k, ...d }; FX.play(e); if (!local && G.net) G.net.sendFx(e); },
   say(text, tag, gap = 14) { const now = G.time; if (tag) { if (now - (this.warn[tag] || -99) < gap) return; this.warn[tag] = now; } this.fx('say', { s: text }); },
   start(cp = 0) {
-    G.S = newState(); this.blasts = []; this.dead = 0; for (const b of BARRELS) b.gone = 0; for (const c of cargo.slice()) dropCargo(c); this.warn = {}; G.S.t0 = G.time;
+    G.S = newState(); this.blasts = []; this.dead = 0; for (const b of BARRELS) b.gone = 0; for (const c of cargo.slice()) dropCargo(c); this.warn = {}; this.fireT = G.time - 25; G.S.t0 = G.time;
     if (!Vehicle.body) Vehicle.init();
     makeCargo('cake', 'v', ...CAKE_AT); makeCargo('duck', 'v', 0.6, -0.2, 3.2); makeCargo('crate', 'v', 0.1, -0.2, 3.4);
     G.S.cp = cp; for (let i = 1; i <= cp; i++) this.loadout(i); this.respawn(true);
@@ -35,7 +35,7 @@ const Sim = {
     const S = G.S, V = Vehicle; if (why === 'bomb') pow *= 1 + 0.28 * S.up.boom; const R = 11 * Math.sqrt(pow); S.booms++; Side.blast(x, y, z, R);
     const push = (px, py, pz, k) => { _v.set(px - x, py - y, pz - z); const d = _v.length(), f = clamp(1 - d / R, 0, 1); if (f <= 0) return 0; _v.y += 1.6 + d * 0.25; _v.normalize().multiplyScalar(k * pow * f); return f; };
     let f = push(V.pos.x, V.pos.y, V.pos.z, 11);
-    if (f) { const b = V.body; b.velocity.x += _v.x; b.velocity.y += _v.y; b.velocity.z += _v.z; _w.set(x - V.pos.x, 0, z - V.pos.z).normalize(); b.angularVelocity.x += -_w.z * f * pow * 1.5 + (Math.random() - 0.5) * f; b.angularVelocity.z += _w.x * f * pow * 1.5; b.angularVelocity.y += (Math.random() - 0.5) * 2 * f; this.damage(f * f * 20 * pow, 'blast'); if (f > 0.55 && Math.random() < 0.35 * this.crewScale()) this.addProblem('fire'); }
+    if (f) { const b = V.body; b.velocity.x += _v.x; b.velocity.y += _v.y; b.velocity.z += _v.z; _w.set(x - V.pos.x, 0, z - V.pos.z).normalize(); b.angularVelocity.x += -_w.z * f * pow * 1.5 + (Math.random() - 0.5) * f; b.angularVelocity.z += _w.x * f * pow * 1.5; b.angularVelocity.y += (Math.random() - 0.5) * 2 * f; this.damage(f * f * 20 * pow, 'blast'); if (f > 0.7 && Math.random() < 0.2 * this.crewScale()) this.addProblem('fire'); }
     for (const c of cargo) { const b = c.body; if (c.type === 'bomb') { if (c.fuse > 0.15 && Math.hypot(b.position.x - x, b.position.z - z) < R && c.frame === 'w') c.fuse = 0.15; continue; }
       if (c.type === 'rock' && Math.hypot(b.position.x - x, b.position.y - y, b.position.z - z) < 4.6 * Math.sqrt(pow)) { c.gone = 1; this.fx('shatter', { x: +b.position.x.toFixed(1), y: +b.position.y.toFixed(1), z: +b.position.z.toFixed(1) }); continue; }
       if (c.frame === 'w') { if (push(b.position.x, b.position.y, b.position.z, c.type === 'rock' ? 19 : 15)) { b.velocity.x += _v.x; b.velocity.y += _v.y; b.velocity.z += _v.z; b.angularVelocity.set(Math.random() * 8 - 4, Math.random() * 8 - 4, Math.random() * 8 - 4); if (c.type === 'cake') c.bump = 7; } }
@@ -66,7 +66,7 @@ const Sim = {
   },
   wreck(why) { if (this.dead) return; this.dead = 2.4; const P = Vehicle.pos; this.explode(P.x, P.y - 0.5, P.z, 1.6, 'wreck'); G.S.cake = Math.max(5, G.S.cake - 6); this.fx('wreck', { s: why }); },
   damage(n, why) { const S = G.S; if (S.won) return; const was = S.hp; S.hp = clamp(S.hp - n * (S.crew <= 1 ? 0.6 : 0.85) * (1 - 0.2 * S.up.arm), 0, 100); if (was > 0 && S.hp <= 0) this.say('Engine is toast. Somebody fix the engine box in the back!', 'dead', 10); else if (was > 35 && S.hp <= 35) this.say('It is making the bad noise. Engine box, back right.', 'low', 20); },
-  addProblem(t) { const S = G.S, free = PROB_SPOTS[t].map((_, i) => i).filter((i) => !S.probs.some((p) => p.t === t && p.i === i)); if (!free.length || S.probs.length > 5) return; S.probs.push({ id: Math.random().toString(36).slice(2, 7), t, i: pick(free), v: 1 }); this.fx(t, {}); },
+  addProblem(t) { if (t === 'fire') { if (G.time - (this.fireT || -99) < 40) return; this.fireT = G.time; } const S = G.S, free = PROB_SPOTS[t].map((_, i) => i).filter((i) => !S.probs.some((p) => p.t === t && p.i === i)); if (!free.length || S.probs.length > 5) return; S.probs.push({ id: Math.random().toString(36).slice(2, 7), t, i: pick(free), v: 1 }); this.fx(t, {}); },
   // ---------------------------------------------------------------- transformation
   canFit(form) { // wings need elbow room
     if (form !== 'plane') return true; const p = Vehicle.pos;
@@ -89,7 +89,7 @@ const Sim = {
     if (tf.t >= tf.dur) {
       const V = Vehicle; S.form = tf.to; S.tf = null; V.setWing(S.form === 'plane'); S.gear = 1; S.anchor = false; S.winch = { f: null, r: null };
       if (S.form === 'plane') V.in.thr = V.airborne ? 0.8 : 0; if (!V.airborne) V.body.velocity.y += 2.2; this.fx('morphed', { f: S.form });
-      const z = gateAt(V.pos.x); if (S.form === 'plane') { if (z) this.say(z.why, 'plane' + z.id, 25); else if (!V.airborne) this.say('Wings out! Throttle up, pick up some speed, then lift the nose.', 'takeoff', 60); }
+      const z = gateAt(V.pos.x); if (S.form === 'plane') { if (z) this.say(z.why, 'plane' + z.id, 25); else if (!V.airborne) this.say('Wings out! Full throttle and a clear stretch. She lifts off by herself.', 'takeoff', 60); }
     }
   },
   shift(d, auto) { const S = G.S, g = clamp(S.gear + d, 1, 4); if (!auto) S.auto = false; if (g === S.gear) return; S.gear = g; Vehicle.shift = 0.32; this.fx('gear', {}); },
@@ -107,8 +107,9 @@ const Sim = {
       case 'cruise': S.cruise = !S.cruise; this.fx('cruise', { o: S.cruise }); break;
       case 'anchor': S.anchor = !S.anchor; this.fx('anchor', { o: S.anchor }); break;
       case 'winch': this.winch(o.e === 'r' ? 'r' : 'f'); break;
-      case 'fix': { const n = clamp(+o.n || 0, 0, 0.5) * (S.stam > 3 ? 1 : 0.4); S.stam = Math.max(0, S.stam - n * 7);
-        if (o.p === 'bail') { S.water = Math.max(0, S.water - n * 0.16); this.fx('bail', {}); } else if (o.p === 'engine') { const kit = S.kits > 0 && S.hp < 70 && o.k; if (kit) { S.kits--; S.hp = Math.min(100, S.hp + 40); this.fx('fixed', {}); } else S.hp = Math.min(100, S.hp + n * 9); } else { const p = S.probs.find((q) => q.id === o.p); if (p) { p.v -= n * 0.95; if (p.v <= 0) { S.probs.splice(S.probs.indexOf(p), 1); this.fx('fixed', {}); } } } break; }
+      case 'fix': { const n = clamp(+o.n || 0, 0, 0.5) * (S.stam > 3 ? 1 : 0.4); S.stam = Math.max(0, S.stam - n * 3);
+        if (o.p === 'bail') { S.water = Math.max(0, S.water - n * 0.16); this.fx('bail', {}); } else if (o.p === 'engine') { const kit = S.kits > 0 && S.hp < 97 && o.k; if (kit) { S.kits--; S.hp = Math.min(100, S.hp + 40); this.fx('fixed', {}); } else { if (Vehicle.vel.length() > 6 && !o.b) break; S.hp = Math.min(100, S.hp + n * 13); if (S.hp >= 100) this.fx('fixed', { d: 1 }); } } else { const p = S.probs.find((q) => q.id === o.p); if (p) { p.v -= n * 0.95; if (p.v <= 0) { S.probs.splice(S.probs.indexOf(p), 1); this.fx('fixed', {}); } } } break; }
+      case 'spray': { this.fx('foam', { f: o.f, p: o.p, d: o.d, by: from }); if (!Array.isArray(o.q)) break; for (const id of o.q.slice(0, 6)) { const p = S.probs.find((q) => q.id === id && q.t === 'fire'); if (p && (p.v -= 0.34) <= 0) { S.probs.splice(S.probs.indexOf(p), 1); this.fx('fixed', { e: 1 }); } } break; }
       case 'eat': if (S.burgers > 0) { S.burgers--; S.health = Math.min(100, S.health + 35); this.fx('eat', { by: from }); } else this.fx('nope', {}); break;
       case 'drink': if (S.coffee > 0) { S.coffee--; S.stam = 100; this.fx('drink', { by: from }); } else this.fx('nope', {}); break;
       case 'stam': S.stam = clamp(S.stam - clamp(+o.n || 0, 0, 4), 0, 100); break;
@@ -177,9 +178,9 @@ const Sim = {
     const fires = S.probs.filter((p) => p.t === 'fire').length; if (fires) { S.hp = Math.max(0, S.hp - dt * 0.7 * fires * cs); S.health = Math.max(12, S.health - dt * 0.8 * fires * cs); if (S.water > 0.5) S.probs = S.probs.filter((p) => p.t !== 'fire' || Math.random() > dt); }
     S.stam = Math.min(100, S.stam + dt * 2.2); if (!V.airborne && V.vel.length() < 3) S.fuel = Math.min(100, S.fuel + dt * 2.5); // parked: the generator tops up the tank
     if (S.form === 'plane' && V.airborne) {
-      if (Math.random() < dt * 0.05) { S.cough = 1.1; this.fx('cough', {}); } if (Math.random() < dt * 0.06 * cs) this.addProblem('fire'); if (Math.random() < dt * 0.14) { S.gust = 0.5 + Math.random() * 0.8; V.body.velocity.y += (Math.random() - 0.6) * 4; this.fx('gust', {}); }
+      if (Math.random() < dt * 0.05) { S.cough = 1.1; this.fx('cough', {}); } if (S.hp < 45 && Math.random() < dt * 0.02 * cs) this.addProblem('fire'); // only a badly beaten up plane smoulders if (Math.random() < dt * 0.14) { S.gust = 0.5 + Math.random() * 0.8; V.body.velocity.y += (Math.random() - 0.6) * 4; this.fx('gust', {}); }
       const ga = !V.zone.gate && gateAhead(x, V.vel.x); if (ga) this.say(ga.why, 'ahead' + ga.id, 30);
-      if (V.zone.forbidden) { this.say(V.zone.gate.why, 'zone', 9); if (S.viol > 0.4 && Math.random() < dt * 1.6) { this.fx('strike', { z: V.zone.gate.id }); if (Math.random() < 0.3 * cs) this.addProblem('fire'); } }
+      if (V.zone.forbidden) { this.say(V.zone.gate.why, 'zone', 9); if (S.viol > 0.4 && Math.random() < dt * 1.6) { this.fx('strike', { z: V.zone.gate.id }); if (Math.random() < 0.15 * cs) this.addProblem('fire'); } }
       RINGS.forEach((r, i) => { if (!(S.rings & (1 << i)) && Math.hypot(x - r[0], V.pos.y - r[1], V.pos.z - r[2]) < 10) { S.rings |= 1 << i; S.fuel = Math.min(100, S.fuel + 7); this.fx('ring', { i }); } });
       if (S.fuel <= 0) this.say('Out of fuel. This is now a glider. Badly.', 'fuel', 12);
     } else if (S.cp < 3 && S.form !== 'plane' && x < 1300) S.rings = 0;
@@ -188,6 +189,8 @@ const Sim = {
     LOGS.forEach((l) => { if (!V.airborne && Math.abs(x - l.x) < 3.4 && Math.abs(V.pos.z - l.z) < 4.6 && Math.abs(V.speed) > 3 && G.time - (l.t || 0) > 2) { l.t = G.time; V.body.velocity.y += 2 + Math.abs(V.speed) * 0.09; V.body.angularVelocity.z += (Math.random() - 0.5) * 0.7; this.fx('log', {}); } });
     COWS.forEach((c, i) => { if (!c.hit && Math.hypot(cowX(c) - x, cowZ(c) - V.pos.z) < 3.6 && Math.abs(V.speed) > 2 && V.pos.y < groundAt(x, V.pos.z) + 4) { this.fx('cow', { i }); V.body.velocity.scale(0.75, V.body.velocity); } });
     this.octopus(dt, x, V, S);
+    // wedged somewhere off the road with the pedal down: friendly locals push it back to the nearest road
+    if (S.form === 'rv' && !S.tf && !S.winch.f && !S.winch.r && Math.abs(V.in.y) > 0.5 && Math.abs(V.speed) < 0.7 && V.vel.length() < 1) { if ((this.wedge = (this.wedge || 0) + dt) > 7) { this.wedge = 0; const z = V.pos.z, q = roadAt(x, z), core = inCore(x, z) && Math.abs(z - pathZ(x)) < 150; let to = null; if (core && Math.abs(z - pathZ(x)) > 8 && !(q && q.d < 8)) to = [x, pathZ(x), -Math.PI / 2]; else if (!core && !(q && q.d < 8)) { let b = 1e9; for (const r of ROADS) for (let i = 1; i < r.pts.length; i++) { const p = r.pts[i], d = Math.hypot(p[0] - x, p[1] - z); if (d < b) { b = d; to = [p[0], p[1], Math.atan2(-(p[0] - r.pts[i - 1][0]), -(p[1] - r.pts[i - 1][1]))]; } } } if (to) { V.place(to[0], groundAt(to[0], to[1], 60) + 1.9, to[1], to[2]); this.fx('heave', {}); this.say('Stuck? Some cows pushed you back to the road. Say thank you.', 'wedge', 5); } } } else this.wedge = Math.max(0, (this.wedge || 0) - dt * 2);
   },
   // the thing in the ocean: grabs the boat until somebody honks at it enough
   octopus(dt, x, V, S) {

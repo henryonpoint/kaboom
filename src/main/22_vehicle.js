@@ -34,7 +34,7 @@ const Vehicle = {
   impact(v, what) {
     const now = G.time; if (now - this.bumpT < 0.35) return; this.bumpT = now;
     Sim.fx('bump', { v: +v.toFixed(1) });
-    if (v > 5.5) { Sim.damage((v - 5) * 1.7, what); if (Math.random() < (v - 5) * 0.07 * Sim.crewScale()) Sim.addProblem(G.S.form === 'boat' || Math.random() < 0.4 ? 'leak' : 'fire'); }
+    if (v > 5.5) { Sim.damage((v - 5) * 1.7, what); if (v > 9 && Math.random() < (v - 8) * 0.06 * Sim.crewScale()) Sim.addProblem(G.S.form === 'boat' || Math.random() < 0.5 ? 'leak' : 'fire'); }
   },
   // springy contact between the hull points and the ground
   hullContact(points, k, d, mu) {
@@ -123,20 +123,21 @@ const CONTROLLERS = {
       const I = V.in, b = V.body, vf = Math.max(0, V.speed), wet = V.buoyancy(0.85 * (1 - S.water * 0.5)), g = MASS * GRAV;
       V.steer = damp(V.steer, I.x * 0.4, 6, dt); const thr = clamp(I.thr, 0, 1); let pw = Math.min(1, V.power() + (S.fuel > 0 && S.stall <= 0 ? (100 - S.hp) * 0.003 : 0)) * Z.thrust * (Z.engineCut ? 0 : 1);
       if (S.cough > 0) pw *= 0.35;
-      const T = MASS * 10.4 * thr * pw * (1 - vf / 64) * (wet ? 0.95 : 1); V.force(V.fwd.x * T, V.fwd.y * T, V.fwd.z * T, V3());
+      const alt = V.pos.y - 1.7 - Math.max(groundAt(V.pos.x, V.pos.z, V.pos.y), waterAt(V.pos.x, V.pos.z, G.time)), low = Z.push || Z.gate ? 0 : 1 - smooth(5, 16, alt), go = low * smooth(0.6, 0.85, thr) * (I.up < -0.1 ? 0 : 1);
+      const T = MASS * (10.4 + 6.5 * go * (1 - smooth(14, 26, vf))) * thr * pw * (1 - vf / 64) * (wet ? 0.95 : 1); V.force(V.fwd.x * T, V.fwd.y * T, V.fwd.z * T, V3());
       if (thr > 0.05) S.fuel = Math.max(0, S.fuel - dt * (0.12 + 0.5 * thr) * (1 - 0.22 * S.up.tank));
       V.wheels(dt, S, 0, I.brake || (thr < 0.05 ? 0.35 : 0), 1, 0);
       // wings
       const aoa = Math.atan2(-V.vel.dot(V.up), Math.max(1, vf)); let CL = clamp(0.5 + 4.2 * aoa, -0.5, 1.35); if (aoa > 0.38) CL = 0.55;
-      const lift = Math.min(g * 2.4, g * (vf * vf) / (16 * 16) * CL) * Z.lift; V.force(V.up.x * lift, V.up.y * lift, V.up.z * lift, V3());
+      const lift = Math.min(g * 2.4, g * (vf * vf) / (16 * 16) * (CL + 0.45 * go)) * Z.lift; V.force(V.up.x * lift, V.up.y * lift, V.up.z * lift, V3());
       const drag = MASS * (0.0042 * vf * vf + 0.02 * vf + Math.abs(CL) * vf * 0.012), side = V.vel.dot(V.right) * MASS * 0.9 * clamp(vf / 12, 0, 1);
       V.force(-V.fwd.x * drag - V.right.x * side, -V.fwd.y * drag - V.right.y * side, -V.fwd.z * drag - V.right.z * side, V3());
       if (Z.down) V.force(0, -MASS * Z.down, 0, V3()); if (thr < 0.12 && V.airborne) { const fl = -MASS * vf * 0.17 * (1 - thr / 0.12); V.force(V.fwd.x * fl, V.fwd.y * fl, V.fwd.z * fl, V3()); } /* throttle closed: flaps out */ if (Z.push) V.force(MASS * Z.push, 0, 0, V3());
       // attitude: aim for a bank and a pitch rather than raw torque, so anybody can fly it badly
-      const auth = Z.push ? 1 : clamp((vf - 5) / 7, 0, 1), air = V.airborne || vf > 12;
-      if (air && !wet) {
+      const auth = Z.push ? 1 : clamp((vf - 5) / 7, 0, 1), air = V.airborne || vf > 9;
+      if (air && wet < 0.6) {
         const w = b.angularVelocity, pitch = Math.asin(clamp(V.fwd.y, -1, 1)), bank = Math.atan2(V.right.y, Math.max(0.05, V.up.y)), t = G.time, tb = Z.turb + S.gust;
-        const wantBank = -I.x * 0.8 + 0.05 + Math.sin(t * 2.3) * 0.1 * tb, wantPitch = 0.045 + I.up * 0.42 * (I.up > 0 ? clamp((vf - 9) / 7, 0, 1) : 1) + Math.sin(t * 1.7 + 1) * 0.12 * tb - (vf < 11 && !Z.push ? 0.35 * (1 - vf / 11) : 0);
+        const wantBank = -I.x * 0.8 + 0.05 + Math.sin(t * 2.3) * 0.1 * tb, wantPitch = 0.045 + 0.2 * go * smooth(9, 14, vf) * (1 - Math.abs(I.up)) + I.up * 0.42 * (I.up > 0 ? clamp((vf - 9) / 7, 0, 1) : 1) + Math.sin(t * 1.7 + 1) * 0.12 * tb - (vf < 11 && !Z.push ? 0.35 * (1 - vf / 11) : 0);
         const rr = clamp((bank - wantBank) * 2.4, -1.6, 1.6), pr = clamp((wantPitch - pitch) * 2.2, -1.1, 1.1), yr = clamp(GRAV * Math.tan(clamp(bank, -1, 1)) / Math.max(12, vf), -0.9, 0.9);
         const yaw = Math.atan2(-V.fwd.x, -V.fwd.z), yt = Z.push ? clamp(angDiff(yaw, Z.push < 0 ? Math.PI / 2 : -Math.PI / 2) * 1.8, -2, 2) : yr; // the wind also turns you round
         // bank > 0 means right wing high, which turns left (positive yaw)
