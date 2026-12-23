@@ -708,8 +708,8 @@ const Lod = {
   scan(scene) { this.L = []; const v = V3(), s = V3(); scene.updateMatrixWorld(true); const skip = new Set([VArt.root, Hands.g]); const walk = (o) => { if (skip.has(o)) return; if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && o.frustumCulled && o.castShadow) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); o.getWorldScale(s); const r = g.boundingSphere.radius * Math.max(s.x, s.y, s.z); if (r < 9) this.L.push({ o, r }); } for (const c of o.children) walk(c); }; walk(scene); },
   beast(m, g) { const c = g.userData.lod ||= (() => { const near = slim(g, 0.0025); return { near, far: SLIM.on ? slim(g, 0.03, 0.02, 0.1) : near }; })(), { near, far } = c; m.geometry = near; this.A.push({ m, near, far }); },
   update(p) {
-    const q = Settings.quality, K = q === 'low' ? 42 : q === 'medium' ? 62 : 90, n = this.L.length, e = Math.ceil(n / 8), v = _v; for (let k = 0; k < e; k++) { const t = this.L[this.i = (this.i + 1) % n]; v.setFromMatrixPosition(t.o.matrixWorld); const on = v.distanceTo(p) < 18 + t.r * K; if (on !== !!t.on) { t.on = on; if (on) t.o.layers.enable(0); else t.o.layers.disable(0); } }
-    for (const a of this.A) { v.setFromMatrixPosition(a.m.matrixWorld); const d = v.distanceTo(p); a.m.geometry = d < 22 ? a.near : a.far; a.m.castShadow = d < 60; }
+    Shade.update(p); const q = Settings.quality, K = q === 'low' ? 42 : q === 'medium' ? 62 : 90, n = this.L.length, e = Math.ceil(n / 8), v = _v; for (let k = 0; k < e; k++) { const t = this.L[this.i = (this.i + 1) % n]; v.setFromMatrixPosition(t.o.matrixWorld); const on = v.distanceTo(p) < 18 + t.r * K; if (on !== !!t.on) { t.on = on; if (on) t.o.layers.enable(0); else t.o.layers.disable(0); } }
+    for (const a of this.A) { v.setFromMatrixPosition(a.m.matrixWorld); const d = v.distanceTo(p); a.m.geometry = d < 22 ? a.near : a.far; a.m.castShadow = d < 60; if (a.far !== a.near && !a.m.userData.shade) Shade.add(a.m, a.far); }
   },
 };
 
@@ -721,6 +721,27 @@ function part(key, make) { let m = Parts.get(key); if (!m) Parts.set(key, m = li
 const Vary = {
   M: {}, D: {},
   on(root) { root.traverse((m) => { if (!m.isMesh) return; const k = (m.isInstancedMesh ? (m.instanceColor ? 'C' : 'I') : m.isSkinnedMesh ? 'S' : 'M') + (m.receiveShadow ? 1 : 0), t = m.material; if (k === 'M1') return; if (t === MAT) m.material = this.M[k] ||= std(); if (m.castShadow && !m.customDepthMaterial && t.isMaterial && !t.map && !t.alphaMap && !t.alphaTest) m.customDepthMaterial = this.D[k] ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); }); return root; },
+};
+// A shadow is a few centimetres soft, so it is cast by a much simpler copy of the same shape. What is inside the camper only casts one while
+// you are in there to see it. The camper, and people, also swap to a lighter shape once the camera stands back.
+const Shade = {
+  S: new Set(), inner: [], C: [], P: [], F: [], i: 0, in: true, T: [],
+  init(r) { const o = r.shadowMap.render; r.shadowMap.render = (l, s, c) => { const T = this.T; T.length = 0; for (const m of this.S) if (m.visible) { T.push(m, m.geometry); m.geometry = m.userData.shade; } if (!this.in) for (const m of this.inner) m.castShadow = false; o.call(r.shadowMap, l, s, c); for (let j = 0; j < T.length; j += 2) T[j].geometry = T[j + 1]; T.length = 0; for (const m of this.inner) m.castShadow = true; }; },
+  add(m, g) { m.userData.shade = g; this.S.add(m); },
+  car() {
+    const root = VArt.root, inv = new THREE.Matrix4(), b = new THREE.Box3(), M = new THREE.Matrix4(); root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert();
+    root.traverse((m) => { if (!m.isMesh || !m.castShadow) return; const g = m.geometry, n = tris(g); if (!g.boundingBox) g.computeBoundingBox(); b.copy(g.boundingBox).applyMatrix4(M.multiplyMatrices(inv, m.matrixWorld)); if (b.min.x > -1.86 && b.max.x < 1.86 && b.min.y > -1 && b.max.y < 1.72 && b.min.z > -4.7 && b.max.z < 4.7) this.inner.push(m); if (n > 1500 && SLIM.on && g.attributes.mg) Tidy.jobs.unshift(() => { const near = m.geometry; this.C.push({ m, near, far: slim(near, 0.004) }); this.add(m, slim(near, 0.012, 0, 0.05)); }); });
+  },
+  // the lighter body and head of each kind of person
+  person(i) { if (this.P[i]) return this.P[i]; if (!SLIM.on) return null; return (this.P[i] = { body: slim(sculptBody(i).g, 0.005, 0, 0.2), head: slim(sculptHead(i), 0.003, 0, 0.2), body2: slim(sculptBody(i).g, 0.014, 0, 0.1), head2: slim(sculptHead(i), 0.009, 0, 0.1) }); },
+  // buildings and peaks: a simpler shape once they are far enough that the difference is about one dot on the screen
+  distant() {
+    if (!SLIM.on) return; const U = new Map(), v = V3(), s = V3(); for (const r of Art.regions) r.o.traverse((m) => { const g = m.geometry; if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || m.material === Art.terMat || !g.attributes.mg || tris(g) < 600) return; if (!U.has(g)) U.set(g, []); U.get(g).push(m); });
+    const L = [...U]; const go = () => { const t = performance.now(); while (L.length && performance.now() - t < 14) { const [g, M] = L.pop(); if (!g.boundingSphere) g.computeBoundingSphere(); const R = g.boundingSphere.radius, D = Math.max(80, R * 3), far = slim(g, D * 0.0007, 0, R > 40 ? 0.3 : 1.2); /* buildings keep their corners and windows */ if (tris(far) > tris(g) * 0.8) continue; far.boundingSphere = g.boundingSphere; for (const m of M) { m.updateWorldMatrix(true, false); v.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld); this.F.push({ m, near: g, far, x: v.x, y: v.y, z: v.z, D: D * Math.max(1, m.getWorldScale(s).x) }); } } if (L.length) Tidy.jobs.push(go); }; go();
+  },
+  // every other leaf card, a little bigger: the same shade for half the work
+  thin(g) { const o = new THREE.BufferGeometry(), n = g.attributes.position.count / 12 | 0; for (const k of ['position', 'uv', 'normal', 'color']) { const a = g.attributes[k], w = a.itemSize, q = new Float32Array(n * 6 * w); for (let c = 0; c < n; c++) { const s = c * 12 * w; for (let i = 0; i < 6 * w; i++) q[c * 6 * w + i] = a.array[s + i]; if (k === 'position') for (let e = 0; e < 3; e++) { const mid = (a.array[s + e] + a.array[s + 6 + e]) / 2; for (let i = 0; i < 6; i++) { const j = c * 18 + i * 3 + e; q[j] = mid + (q[j] - mid) * 1.36; } } } o.setAttribute(k, new THREE.BufferAttribute(q, w)); } return o; },
+  update(p) { const V = Vehicle; if (!VArt.root) return; const l = V.toLocal(p, _v), d = p.distanceTo(V.pos); this.in = Math.abs(l.x) < 2 && Math.abs(l.z) < 5 && l.y > -1.2 && l.y < 1.9; for (const c of this.C) c.m.geometry = d > 8 ? c.far : c.near; const F = this.F; for (let e = Math.ceil(F.length / 10); e-- > 0;) { const f = F[this.i = (this.i + 1) % F.length]; f.m.geometry = Math.hypot(f.x - p.x, f.y - p.y, f.z - p.z) > f.D ? f.far : f.near; } },
 };
 // The few things of a long list that are close by, looked up again only after moving 12 m.
 const Near = {
@@ -734,6 +755,6 @@ const Tidy = {
   add(root, err, min) { root.traverse((m) => { const g = m.geometry; if (g && g.attributes && g.attributes.mg && !m.isInstancedMesh && !m.isSkinnedMesh && !g.userData.lite) this.q.push([m, err, min]); }); this.q.sort((a, b) => a[1] - b[1]); },
   // anything big still waiting when play begins is done in one go, so there is never a hitch while driving
   // the seven kinds of people take a moment to sculpt: do it on the title screen or while parked, not on the first drive into town
-  jobs: [0, 1, 2, 3, 4, 5, 6].flatMap((i) => [() => sculptBody(i), () => sculptHead(i), () => Crew.drop(Crew.build({ color: i, hat: i % 6 }))]), jT: 0,
-  update(dt = 0) { if (this.jobs.length && !this.q.length && (this.jT += dt) > 0.5 && (G.mode === 'title' || Vehicle.vel.length() < 0.7)) { this.jT = 0; this.jobs.shift()(); return; } if (!this.q.length) return; const t = performance.now(); let n = 0; if (G.mode === 'play' && !this.big) { this.big = 1; const b = this.q.filter((e) => tris(e[0].geometry) > 4000), r = this.q.filter((e) => tris(e[0].geometry) <= 4000); this.q = [...b, ...r]; n = b.length; } while (this.q.length && (n-- > 0 || performance.now() - t < 5)) { const [m, err, min] = this.q.shift(), g = m.geometry; if (g.userData.lite) continue; let q = slimCache.get(g); if (!q) { q = tris(g) > min ? slim(g, err) : g.index ? g : weld(g); q.userData.lite = 1; slimCache.set(g, q); } if (q !== g) { m.geometry = q; if (!q.boundingSphere) q.boundingSphere = g.boundingSphere; g.dispose(); } } },
+  jobs: [() => Shade.car(), ...[0, 1, 2, 3, 4, 5, 6].flatMap((i) => [() => sculptBody(i), () => sculptHead(i), () => { Shade.person(i); Crew.drop(Crew.build({ color: i, hat: i % 6 })); }]), () => Shade.distant()], jT: 0,
+  update(dt = 0) { if (this.jobs.length && !this.q.length && (this.jT += dt) > 0.3 && (G.mode === 'title' || Vehicle.vel.length() < 0.7)) { this.jT = 0; this.jobs.shift()(); return; } if (!this.q.length) return; const t = performance.now(); let n = 0; if (G.mode === 'play' && !this.big) { this.big = 1; const b = this.q.filter((e) => tris(e[0].geometry) > 4000), r = this.q.filter((e) => tris(e[0].geometry) <= 4000); this.q = [...b, ...r]; n = b.length; } while (this.q.length && (n-- > 0 || performance.now() - t < 5)) { const [m, err, min] = this.q.shift(), g = m.geometry; if (g.userData.lite) continue; let q = slimCache.get(g); if (!q) { q = tris(g) > min ? slim(g, err) : g.index ? g : weld(g); q.userData.lite = 1; slimCache.set(g, q); } if (q !== g) { m.geometry = q; if (!q.boundingSphere) q.boundingSphere = g.boundingSphere; g.dispose(); } } },
 };
