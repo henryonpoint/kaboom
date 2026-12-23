@@ -10,6 +10,8 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 - Planes fly freely except through the four `GATES` in `12_zones.js` (ridge, goose canyon, magnets, waterspouts). A gate pushes back anything in plane form, and anything of any form well above the real route.
 - The crew are round and chubby (Henry asked for this). Animals are realistic, sculpted in `45_animals.js`; do not go back to simple spheres.
 - The wild country around the route is in `11_wild.js` (peaks, lakes, rivers, roads, PLACES), `21_places.js` (what stands where, solids included), `25_things.js` (jobs, shop, gnomes, sky courses) and `45z_wild_art.js` (models). The delivery route itself must stay as it is. Lists that travel by index over the network (trees, barrels, shacks, gnomes) must be the same on every quality setting.
+- The camper is one sculpted body, not stacked boxes: shell, doors, glass, furniture, wings, hull, duck, cake and luggage are in `43z_camper.js` (signed distance shapes through `sculpt`, plus `loft`, `lathe`, `tube`). New props should be made the same way. Body paint, stripes and the wood lining come from material 13 (BODY) in `40_art_kit.js` by position, so its outline numbers must match `bodyOuter`.
+- Leaving the water must never kill the crew: a flooded RV or plane turns into a boat, and every shore must be drivable. Check with `node tools/simtest.mjs shore` (0 wrecks everywhere; two cases that end NOT OUT are the test driver steering along a channel, and Grandma's when the trip is already won).
 - Fires must stay rare: hard crashes and close blasts only, never at random on a healthy vehicle, and at most one every 40 s (`addProblem`). At full throttle the plane must lift off by itself in about 3 s, on land and water: check with `node tools/simtest.mjs takeoff`.
 - The octopus grabs once per trip and always lets go: three honks, or 18 s, or leaving boat form (`simtest.mjs octopus`).
 - Runtime dependencies: three 0.180.0 and cannon-es 0.20.0 from jsdelivr. Everything else is generated in code.
@@ -22,7 +24,7 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 
 ## Testing
 
-- `tools/simtest.mjs full|plane|takeoff|fly|forms [hub] [-v]`: real physics and rules in Node, no picture. Fast.
+- `tools/simtest.mjs full|plane|takeoff|shore|octopus|fly|forms [hub] [-v]`: real physics and rules in Node, no picture. Fast.
 - `tools/nettest.py`: two players in two tabs over the room code.
 - `tools/t.py`: helpers for headless screenshots (`step`, `shot`). `KB_LIB` points at a node_modules with three and cannon-es. No GPU in the cloud container, so never judge frame rate there.
 - URL options: `?auto&cp=2` starts at hub 2, `?q=low|medium|high`, `?net=local` plays between tabs, `?relay=ws://host:port` uses `relay.mjs`.
