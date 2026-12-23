@@ -18,9 +18,9 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 const IS_TOUCH = QS.has('touch') || (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches);
 const Settings = {
-  quality: IS_TOUCH ? 'low' : 'high', volume: 0.7, music: true, name: '', hat: 0, color: 0, sens: 1, seatCam: 'first', fight: 'on', meter: 0, sky: 'cycle', rain: 'on',
+  quality: IS_TOUCH ? 'low' : 'high', volume: 0.7, music: true, name: '', hat: 0, color: 0, sens: 1, seatCam: 'first', fight: 'on', meter: 0, sky: 'cycle', rain: 'on', from: 'camp',
   load() { try { Object.assign(this, JSON.parse(localStorage.getItem('kaboom.settings') || '{}')); } catch (e) { /* no storage */ } if (QS.get('q')) this.quality = QS.get('q'); if (!this.name) this.name = pick(['Biscuit', 'Turnip', 'Waffles', 'Noodle', 'Pickle', 'Gravy', 'Dumpling', 'Sprocket']) + (10 + Math.floor(Math.random() * 90)); },
-  save() { try { const { quality, volume, music, name, hat, color, sens, seatCam, fight, meter, sky, rain } = this; localStorage.setItem('kaboom.settings', JSON.stringify({ quality, volume, music, name, hat, color, sens, seatCam, fight, meter, sky, rain })); } catch (e) { /* no storage */ } },
+  save() { try { const { quality, volume, music, name, hat, color, sens, seatCam, fight, meter, sky, rain, from } = this; localStorage.setItem('kaboom.settings', JSON.stringify({ quality, volume, music, name, hat, color, sens, seatCam, fight, meter, sky, rain, from })); } catch (e) { /* no storage */ } },
 };
 Settings.load();
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -28,3 +28,6 @@ const FORMS = ['rv', 'plane', 'boat'];
 const FORM_NAME = { rv: 'RV', plane: 'Plane', boat: 'Boat' };
 const G = { mode: 'title', time: 0, S: null, players: new Map(), me: null, events: [], fx: [] };
 if (typeof window !== 'undefined') window.G = G;
+
+// whole number used as a row of yes or no marks, good for up to fifty
+const bitOn = (n, i) => Math.floor(n / 2 ** i) % 2 === 1, bitCount = (n) => { let q = 0; for (; n >= 1; n = Math.floor(n / 2)) q += n % 2; return q; };

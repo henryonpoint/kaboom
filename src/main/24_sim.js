@@ -3,7 +3,7 @@
 const SEATS = [[-0.8, FLOOR, -2.85, 0], [0.8, FLOOR, -2.85, 0], [-1.1, FLOOR, -0.02, 0], [-1.1, FLOOR, -1.74, Math.PI]];
 const PROB_SPOTS = { fire: [[1.33, -0.1, 2.75], [1.36, 0.2, -0.35], [-1.5, 0.5, 0.95], [0.2, 1.1, 3.2], [-1.2, -0.2, 3.3]], leak: [[0.5, FLOOR, -1.9], [0.1, FLOOR, -0.5], [0.5, FLOOR, 0.9], [0.2, FLOOR, 2.2], [0.3, FLOOR, 3.6]] };
 const TF_TIME = 2.2;
-const newState = () => ({ form: 'rv', tf: null, hp: 100, fuel: 100, water: 0, health: 100, stam: 100, cp: 0, burgers: 3, coffee: 3, kits: 2, gate: 0, door: 1, probs: [], cake: 100, tips: 0, winch: { f: null, r: null }, anchor: false, gear: 1, auto: true, viol: 0, cruise: false, stall: 0, cough: 0, gust: 0, won: 0, t0: 0, rings: 0, octo: null, crew: 1, falls: 0, booms: 0, rub: 0, up: { eng: 0, tank: 0, arm: 0, boom: 0 }, found: 0, gn: 0, shacks: 0, job: null, done: 0, sky: null, skyWon: 0, octoRan: 0, carry: [], paint: 0, fish: 0, hitch: null, riders: 0, ufo: null, ufos: 0, radio: 1 });
+const newState = () => ({ form: 'rv', tf: null, hp: 100, fuel: 100, water: 0, health: 100, stam: 100, cp: 0, burgers: 3, coffee: 3, kits: 2, gate: 0, door: 1, probs: [], cake: 100, tips: 0, winch: { f: null, r: null }, anchor: false, gear: 1, auto: true, viol: 0, cruise: false, stall: 0, cough: 0, gust: 0, won: 0, t0: 0, rings: 0, octo: null, crew: 1, falls: 0, booms: 0, rub: 0, up: { eng: 0, tank: 0, arm: 0, boom: 0 }, found: 0, gn: 0, shacks: 0, job: null, done: 0, sky: null, skyWon: 0, octoRan: 0, carry: [], paint: 0, fish: 0, hitch: null, riders: 0, ufo: null, ufos: 0, radio: 1, home: -1, q: null, qDone: 0 });
 const LINES = {
   start: "KaBoom Moving and Storage, this is Doreen. One cake. One grandma. She turns one hundred today. Do not drop it.",
   hub1: 'Tunnel cleared! That is Goose Lake ahead. Try the boat button before you get wet. Or after. I am not your mother.',
@@ -17,22 +17,22 @@ const Sim = {
   crewScale() { return [0.45, 0.45, 0.7, 0.9, 1][clamp(G.S.crew, 0, 4)]; },
   fx(k, d = {}, local) { const e = { k, ...d }; FX.play(e); if (!local && G.net) G.net.sendFx(e); },
   say(text, tag, gap = 14) { const now = G.time; if (tag) { if (now - (this.warn[tag] || -99) < gap) return; this.warn[tag] = now; } this.fx('say', { s: text }); },
-  start(cp = 0) {
+  start(cp = 0, spot = -1) {
     G.S = newState(); this.blasts = []; this.dead = 0; for (const b of BARRELS) b.gone = 0; for (const c of cargo.slice()) dropCargo(c); this.warn = {}; this.fireT = G.time - 25; G.S.t0 = G.time;
     Hitch.cool = 20; Hitch.talk = 0; Ufo.cool = 25; if (!Vehicle.body) Vehicle.init();
     makeCargo('cake', 'v', ...CAKE_AT); makeCargo('duck', 'v', 0.6, -0.2, 3.2); makeCargo('crate', 'v', 0.1, -0.2, 3.4);
-    G.S.cp = cp; for (let i = 1; i <= cp; i++) this.loadout(i); this.respawn(true);
+    G.S.cp = cp; for (let i = 1; i <= cp; i++) this.loadout(i); if (spot >= 0) { G.S.home = spot; if (cp > 4) G.S.won = 1; } Quest.reset(); this.respawn(true, spot >= 0);
   },
-  respawn(quiet) {
-    const S = G.S, h = HUBS[S.cp]; S.form = h.form; S.tf = null; S.hp = Math.max(60, S.hp); S.fuel = 100; S.water = 0; S.viol = 0; S.stall = 0; S.probs = []; S.winch = { f: null, r: null }; S.anchor = false; S.health = 100; S.gear = 1; S.octo = null; S.cruise = false;
-    Vehicle.setWing(h.form === 'plane'); Vehicle.place(h.x, groundAt(h.x, h.z, 60) + 1.9, h.z, -Math.PI / 2); this.skipT = 0; Vehicle.in.thr = 0;
-    for (const c of cargo) { c.held = 0; if (c.type === 'rock') continue; if (c.type === 'bomb') { c.gone = 1; continue; } this.toCabin(c, c.type === 'cake' ? CAKE_AT[0] : (Math.random() - 0.3) * 0.9, c.type === 'cake' ? 0.3 : 0, c.type === 'cake' ? CAKE_AT[2] : 2.3 + Math.random() * 1.5); }
+  respawn(quiet, away) {
+    const S = G.S, vx = Vehicle.pos ? Vehicle.pos.x : 0, far = S.home >= 0 && (away || vx < -950 || vx > 3700) && PLACES[S.home], sp = far && Quest.spot(far), h = sp ? { x: sp[0], z: sp[1], form: 'rv' } : HUBS[S.cp]; S.form = h.form; S.tf = null; S.hp = Math.max(60, S.hp); S.fuel = 100; S.water = 0; S.viol = 0; S.stall = 0; S.probs = []; S.winch = { f: null, r: null }; S.anchor = false; S.health = 100; S.gear = 1; S.octo = null; S.cruise = false;
+    Vehicle.setWing(h.form === 'plane'); Vehicle.place(h.x, groundAt(h.x, h.z, sp ? undefined : 60) + 1.9, h.z, sp ? sp[2] : -Math.PI / 2); this.skipT = 0; Vehicle.in.thr = 0;
+    for (const c of cargo) { c.held = 0; if (c.type === 'rock') continue; if (c.type === 'bomb' || c.type === 'snow') { c.gone = 1; continue; } this.toCabin(c, c.type === 'cake' ? CAKE_AT[0] : (Math.random() - 0.3) * 0.9, c.type === 'cake' ? 0.3 : 0, c.type === 'cake' ? CAKE_AT[2] : 2.3 + Math.random() * 1.5); }
     if (!quiet) { S.falls++; this.fx('respawn', {}); } else this.fx('respawn', { q: 1 });
   },
   // ---------------------------------------------------------------- explosions
   // One function moves everything: the vehicle (off centre, so it tumbles), loose cargo, boulders, trees, barrels and crew.
   explode(x, y, z, pow = 1, why = 'bomb') {
-    const S = G.S, V = Vehicle; if (why === 'bomb') pow *= 1 + 0.28 * S.up.boom; const R = 11 * Math.sqrt(pow); S.booms++; Side.blast(x, y, z, R); Ufo.blast(x, y, z, R); if (why !== 'fire' && Math.hypot(x - V.pos.x, z - V.pos.z) < 70) Hitch.shock('boom', 1);
+    const S = G.S, V = Vehicle; if (why === 'bomb') pow *= 1 + 0.28 * S.up.boom; const R = 11 * Math.sqrt(pow); S.booms++; Side.blast(x, y, z, R); Ufo.blast(x, y, z, R); Quest.blast(x, y, z, R); if (why !== 'fire' && Math.hypot(x - V.pos.x, z - V.pos.z) < 70) Hitch.shock('boom', 1);
     const push = (px, py, pz, k) => { _v.set(px - x, py - y, pz - z); const d = _v.length(), f = clamp(1 - d / R, 0, 1); if (f <= 0) return 0; _v.y += 1.6 + d * 0.25; _v.normalize().multiplyScalar(k * pow * f); return f; };
     let f = push(V.pos.x, V.pos.y, V.pos.z, 11);
     if (f) { const b = V.body; b.velocity.x += _v.x; b.velocity.y += _v.y; b.velocity.z += _v.z; _w.set(x - V.pos.x, 0, z - V.pos.z).normalize(); b.angularVelocity.x += -_w.z * f * pow * 1.5 + (Math.random() - 0.5) * f; b.angularVelocity.z += _w.x * f * pow * 1.5; b.angularVelocity.y += (Math.random() - 0.5) * 2 * f; this.damage(f * f * 20 * pow, 'blast'); if (f > 0.7 && Math.random() < 0.2 * this.crewScale()) this.addProblem('fire'); }
@@ -66,7 +66,7 @@ const Sim = {
     RUBBLE.forEach((r, i) => { if (!(S.rub & (1 << i)) && Math.abs(V.pos.x - r.x) < 75) { S.rub |= 1 << i; for (let k = 0; k < 7; k++) { const row = k < 4 ? 0 : 1, z = r.z + (row ? (k - 5) * 2.8 : (k - 1.5) * 2.75), x = r.x + (k % 2) * 0.8; makeCargo('rock', 'w', x, groundAt(x, z) + 1.4 + row * 2.4, z); } this.say('Rockslide on the road. Good news: you have bombs. Company policy is to use them.', 'rub' + i, 30); } });
   },
   wreck(why) { if (this.dead) return; this.dead = 2.4; const P = Vehicle.pos; this.explode(P.x, P.y - 0.5, P.z, 1.6, 'wreck'); G.S.cake = Math.max(5, G.S.cake - 6); this.fx('wreck', { s: why }); },
-  damage(n, why) { const S = G.S; if (S.won) return; const was = S.hp; S.hp = clamp(S.hp - n * (S.crew <= 1 ? 0.6 : 0.85) * (1 - 0.2 * S.up.arm), 0, 100); if (was > 0 && S.hp <= 0) this.say('Engine is toast. Somebody fix the engine box in the back!', 'dead', 10); else if (was > 35 && S.hp <= 35) this.say('It is making the bad noise. Engine box, back right.', 'low', 20); },
+  damage(n, why) { const S = G.S; if (S.won && Math.abs(Vehicle.pos.x - 3300) < 420) return; const was = S.hp; S.hp = clamp(S.hp - n * (S.crew <= 1 ? 0.6 : 0.85) * (1 - 0.2 * S.up.arm), 0, 100); if (was > 0 && S.hp <= 0) this.say('Engine is toast. Somebody fix the engine box in the back!', 'dead', 10); else if (was > 35 && S.hp <= 35) this.say('It is making the bad noise. Engine box, back right.', 'low', 20); },
   addProblem(t) { if (t === 'fire') { if (G.time - (this.fireT || -99) < 40) return; this.fireT = G.time; } const S = G.S, free = PROB_SPOTS[t].map((_, i) => i).filter((i) => !S.probs.some((p) => p.t === t && p.i === i)); if (!free.length || S.probs.length > 5) return; S.probs.push({ id: Math.random().toString(36).slice(2, 7), t, i: pick(free), v: 1 }); this.fx(t, {}); },
   // ---------------------------------------------------------------- transformation
   canFit(form) { // wings need elbow room
@@ -103,7 +103,7 @@ const Sim = {
       case 'form': this.transform(o.f); break;
       case 'gate': S.gate = S.gate ? 0 : 1; this.fx('gate', { o: S.gate }); break;
       case 'door': S.door = S.door ? 0 : 1; this.fx('gate', { o: 0 }); break;
-      case 'horn': this.horn = 0.5; this.hornN++; this.fx('horn', {}); break;
+      case 'horn': this.horn = 0.5; this.hornN++; Quest.honks++; this.fx('horn', {}); break;
       case 'gear': this.shift(o.d > 0 ? 1 : -1); break;
       case 'cruise': S.cruise = !S.cruise; this.fx('cruise', { o: S.cruise }); break;
       case 'anchor': S.anchor = !S.anchor; this.fx('anchor', { o: S.anchor }); break;
@@ -125,7 +125,7 @@ const Sim = {
       case 'bomb': { if (cargo.filter((q) => q.type === 'bomb').length > 9) break; const P = this.holder(from); if (!P) break; for (const q of cargo) if (q.held === from) q.held = 0; const c = makeCargo('bomb', P.f, P.h[0], P.h[1], P.h[2]); c.held = from; this.fx('grab', { t: 'bomb' }); break; }
       case 'fish': Fishing.cmd(from, o); break;
       case 'emote': this.fx('emote', { by: G.net ? G.net.keyNid(from) : 1, n: clamp(o.n | 0, 0, DANCES.length) }); break; case 'tune': S.radio = (S.radio + 1) % STATIONS.length; this.fx('tune', { n: S.radio }); break; case 'kick': if (S.hitch && S.hitch.on) { S.hitch = null; Hitch.cool = 20; this.fx('hopoff', {}); } break;
-      case 'buy': case 'toast': case 'gnome': case 'drop': Side.cmd(o); break;
+      case 'quit': if (S.q) { S.q = null; Quest.cool = 6; this.say('Fine. Adventure cancelled. I will tell them you had a cold.', 'quit', 1); } break; case 'buy': case 'toast': case 'gnome': case 'drop': Side.cmd(o); break;
       case 'reset': if (from === 'me' || seat === 0) this.wreck('Doreen is towing you back.'); break;
     }
   },
@@ -155,7 +155,7 @@ const Sim = {
         const p = b.position, r = T.half[1], g = groundAt(p.x, p.z, p.y + 1) + r, w = waterAt(p.x, p.z, G.time) + r * 0.4;
         if (p.y < g) { if (b.velocity.y < -c.bump) c.bump = -b.velocity.y; p.y = g; if (b.velocity.y < 0) b.velocity.y *= -0.3; b.velocity.x *= 1 - dt * 3; b.velocity.z *= 1 - dt * 3; b.angularVelocity.scale(1 - dt * 3, b.angularVelocity); }
         if (p.y < w) { b.velocity.y += dt * 22; b.velocity.scale(1 - dt * 1.4, b.velocity); }
-        const far = Math.hypot(p.x - Vehicle.pos.x, p.z - Vehicle.pos.z); if (c.type === 'rock' || c.type === 'bomb') { if (p.y < -70 || far > 170) c.gone = 1; } else if (!c.held && (p.y < -45 || far > 90 || c.t > 45)) { this.toCabin(c, c.type === 'cake' ? CAKE_AT[0] : 0, 0.3, c.type === 'cake' ? CAKE_AT[2] : 2.8); if (c.type === 'cake') { S.cake = Math.max(5, S.cake - 12); this.say('A pigeon brought the cake back. It took a tip.', 'pigeon', 5); } }
+        const far = Math.hypot(p.x - Vehicle.pos.x, p.z - Vehicle.pos.z); if (c.type === 'rock' || c.type === 'bomb' || c.type === 'snow') { if (p.y < -70 || far > 170) c.gone = 1; } else if (!c.held && (p.y < -45 || far > 90 || c.t > 45)) { this.toCabin(c, c.type === 'cake' ? CAKE_AT[0] : 0, 0.3, c.type === 'cake' ? CAKE_AT[2] : 2.8); if (c.type === 'cake') { S.cake = Math.max(5, S.cake - 12); this.say('A pigeon brought the cake back. It took a tip.', 'pigeon', 5); } }
       }
       if (c.bump > 3.4 && c.cool <= 0) { c.cool = 0.4; const v = c.bump; this.fx('thud', { v: +v.toFixed(1), t: c.type }); if (c.type === 'cake') S.cake = Math.max(5, S.cake - (v - 3) * 1.1); if (c.type === 'barrel' && v > 6.2 && c.frame === 'v' && Math.random() < 0.6) { c.gone = 1; const q = Vehicle.toWorld(_v.set(b.position.x, b.position.y, b.position.z), V3()); this.blasts.push({ t: 0.05, x: q.x, y: q.y, z: q.z, p: 1.1 }); this.say('That was the spicy barrel.', 'spicy', 8); } }
       if (c.type !== 'bomb') c.bump = 0;
@@ -222,7 +222,7 @@ const Sim = {
   tick(h) {
     const b = Vehicle.body; G.time += h; if (this.dead) { this.dead -= h; if (this.dead <= 0) { this.dead = 0; this.respawn(); } } this.driverInput(h); this.stepTransform(h); streamSolids(b.position);
     const v0 = { x: b.velocity.x, y: b.velocity.y, z: b.velocity.z }; Vehicle.step(h); phys.step(h); Vehicle.after(h, v0);
-    const g = Vehicle.gl; cabin.gravity.set(g.x, g.y, g.z); this.stepCargo(h); cabin.step(h); this.stepBlasts(h); for (const c of cargo) if (c.type === 'bomb') c.bump = 0; this.stepHazards(h); this.stepProgress(h); Side.step(h); Hitch.step(h); Ufo.step(h); Brawl.step(h);
+    const g = Vehicle.gl; cabin.gravity.set(g.x, g.y, g.z); this.stepCargo(h); cabin.step(h); this.stepBlasts(h); for (const c of cargo) if (c.type === 'bomb') c.bump = 0; this.stepHazards(h); this.stepProgress(h); Side.step(h); Hitch.step(h); Ufo.step(h); Train.step(h); Quest.step(h); Brawl.step(h);
   },
 };
 const cowX = (c) => c.x + Math.sin(G.time * 0.16 + c.ph) * 3, cowZ = (c) => c.z + Math.sin(G.time * 0.23 + c.ph * 2) * 5;

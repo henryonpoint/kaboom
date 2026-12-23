@@ -18,6 +18,11 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 - Speed: every painted shape goes through `lighten` / `slim` in `39_slim.js` (meshoptimizer 1.3, MIT, inlined), which shares corners and drops triangles that change nothing visible; `Lod` hides small far things and swaps far animals. Keep new models going through it. Noise in shaders is one read of a small 3D texture (`U.nz`); any material using `NOISE` needs the `uNz` uniform. Point lights are skipped where they do not reach. `Game.adapt` lowers resolution, shadows, grass and distance by itself when the frame rate is low.
 - Races (`26_more.js`, added to `SKY`), paint (`PAINTS`), fishing (`Fishing`, `Rod`), day and night (`Night` in `47_extras.js`) and trophies (`Trophy`, kept in the browser). Night must stay readable. Check races, fish and paint with `node tools/simtest.mjs races` (all must finish).
 - Hitchhikers (`Hitch`), rain (`rainAt`), the saucer (`Ufo`), radio stations and dances are in `27_fun.js` (rules) and `49_fun_art.js` (pictures and tunes). Rain is worked out from the shared clock, never sent; it may loosen fast corners but never climbing grip, so add the word `rain` to any simtest mode after touching it (`full 0 rain` and `full 2 rain` must say FINISHED). The saucer only comes at night, lifts at most about 10 m, never moves the vehicle along the map, and leaves by itself. B on foot dances, N aboard changes the radio. Check with `node tools/simtest.mjs fun`.
+- The world runs from snow country in the west (x below `SNOW`, always snowing, no water, frozen `ICE` lake) to the Loose Change Islands in the east (x above `ISLES_X`, reached after Grandma's). Both are in the first and last gate legs, so they never open a shortcut. Models are in `45zz_lands_art.js`. Trees are kind 4 (palm) and 5 (snowy pine).
+- Adventures are the `QUESTS` list in `28_quests.js` (rules, steps: go, find, honk, chase, catch, match, shoot, boss) with pictures in `49_quest_art.js` (`Cast` sculpts each creature the first time it is needed). The state is `S.q` and `S.qDone`. The cheese train (`Train`) and the whale are worked out from the clock, never sent. After any change run `node tools/simtest.mjs quests` (eleven must finish) and `roads` (all driven, no STUCK).
+- `S.found` and `S.qDone` hold more than 31 marks: use `bitOn` and `bitCount`, never `1 << i`.
+- `ROCK_SEED` in `20_sim_world.js` fixes the rocks on the delivery route. Do not change it without running `full 0` and `full 2`: some layouts block the river.
+- `Settings.from` picks where a trip starts (`STARTS` in `90_main.js`); `S.home` is where the crew wakes up after a wreck in the new lands.
 - Leaves, grass and soil use `matte` shading in `40_art_kit.js` (no highlights, much cheaper). `Game.top` limits sharpness by total pixels. `Tidy` in `39_slim.js` simplifies shapes in small steps after the title appears; never put that work back into start-up.
 - Never put a field called `k` in the data of `Sim.fx`: it overwrites the event name.
 - Fires must stay rare: hard crashes and close blasts only, never at random on a healthy vehicle, and at most one every 40 s (`addProblem`). At full throttle the plane must lift off by itself in about 3 s, on land and water: check with `node tools/simtest.mjs takeoff`.
@@ -32,7 +37,7 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 
 ## Testing
 
-- `tools/simtest.mjs full|plane|takeoff|shore|octopus|crates|races|fun|fly|forms [hub] [-v]`: real physics and rules in Node, no picture. Fast.
+- `tools/simtest.mjs full|plane|takeoff|shore|octopus|crates|races|fun|quests|roads|fly|forms [hub] [-v]`: real physics and rules in Node, no picture. Fast.
 - `tools/nettest.py`: two players in two tabs over the room code.
 - `tools/t.py`: helpers for headless screenshots (`step`, `shot`). `KB_LIB` points at a node_modules with three and cannon-es. No GPU in the cloud container, so never judge frame rate there.
 - URL options: `?auto&cp=2` starts at hub 2, `?q=low|medium|high`, `?net=local` plays between tabs, `?relay=ws://host:port` uses `relay.mjs`.

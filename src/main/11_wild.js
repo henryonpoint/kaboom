@@ -1,8 +1,12 @@
 // Everything around the delivery route: mountains, lakes, rivers, side roads, bridges and the places they lead to.
 // The route itself (landHeight) is untouched; the wild land is blended in outside it, then roads and rivers are cut through both.
-const WORLD = { x0: -1000, x1: 4200, z: 1040 };
+const WORLD = { x0: -2400, x1: 5600, z: 1040 };
+// West of the old edge lies snow country (x below SNOW). East of Grandma's island lie the Loose Change Islands (x above ISLES_X).
+const SNOW = -1080, ISLES_X = 3900, snowK = (x, z = 0) => smooth(SNOW + 70, SNOW - 70, x + 26 * vnoise(x * 0.02, z * 0.02));
+const ISLES = [[4300, 60, 150, 9], [4790, -450, 215, 15], [5190, 340, 100, 8], [4640, 540, 48, 5], [5150, -250, 62, 6], [4930, 760, 56, 5], [4060, -520, 60, 6], [4960, 60, 34, 4]]; // x, z, radius of the dry part, height
 // x, z, height, radius. Rounded cones with ridges.
-const PEAKS = [[-640, -700, 172, 300], [-860, -260, 120, 240], [-800, 640, 140, 280], [-560, 860, 110, 220], [390, 570, 92, 170], [180, -860, 150, 260], [-240, -900, 120, 220], [120, 850, 105, 220], [860, 800, 130, 230], [690, -900, 120, 200], [1240, 700, 110, 200], [1220, -760, 125, 220], [2110, -470, 74, 190], [2130, 720, 120, 230], [2110, -820, 130, 230], [2520, 760, 90, 200], [2500, -720, 100, 200], [3480, -560, 150, 270], [2850, -820, 46, 120], [2860, 700, 34, 130], [3760, 420, 40, 150]];
+const PEAKS = [[-640, -700, 172, 300], [-860, -260, 120, 240], [-800, 640, 140, 280], [-560, 860, 110, 220], [390, 570, 92, 170], [180, -860, 150, 260], [-240, -900, 120, 220], [120, 850, 105, 220], [860, 800, 130, 230], [690, -900, 120, 200], [1240, 700, 110, 200], [1220, -760, 125, 220], [2110, -470, 74, 190], [2130, 720, 120, 230], [2110, -820, 130, 230], [2520, 760, 90, 200], [2500, -720, 100, 200], [3480, -560, 150, 270], [2850, -820, 46, 120], [2860, 700, 34, 130], [3760, 420, 40, 150],
+  [-1850, -640, 210, 360], [-1480, -930, 150, 240], [-2230, -330, 170, 250], [-1290, 800, 140, 250], [-2170, 740, 170, 290], [-1730, 930, 130, 220], [-2280, -860, 160, 260], [4800, -480, 78, 230]];
 const LAKES = [[95, 410, 82, 58, 5], [380, -392, 66, 48, 5], [775, -560, 108, 190, 8], [806, 334, 58, 62, 6], [-690, 60, 90, 120, 5]]; // x, z, rx, rz, depth (water level is 0)
 // flat topped mesas in the canyon, far out on both sides: x, z, radius, top
 const TABLES = [[1660, -470, 84, 34], [1838, -470, 42, 34], [1700, 430, 70, 30], [1480, 620, 40, 44], [1500, -300, 34, 26], [1900, 330, 36, 40], [1860, -760, 60, 52], [1450, -780, 44, 30], [1880, 700, 56, 26]];
@@ -33,6 +37,17 @@ const PLACES = [
   { x: 2598, z: 640, r: 26, y: 3.5, name: 'Wreck of the Soggy Biscuit', k: 'wreck', job: 1, leg: 3, say: 'She went down with all hands and a full load of crackers.' },
   { x: 3290, z: -390, r: 34, name: 'Mount Hiccup', k: 'volcano', leg: 4, say: 'A volcano. Small one. It hiccups.' },
   { x: 3330, z: 262, r: 62, name: 'Sunset Flats', k: 'retire', job: 1, shop: 1, leg: 4, say: "Grandma's bridge club lives here. Do not let them deal." },
+  { x: -1330, z: 250, r: 70, name: 'Snowglobe Falls', k: 'snowtown', job: 1, shop: 1, home: 1, leg: 0, say: 'Snow! I did not pack for snow. There is a sweater in the bed. It has a stain.' },
+  { x: -1850, z: -640, r: 25, y: 192, name: 'Shiver Peak Lodge', k: 'lodge', job: 1, leg: 0, say: 'The lodge at the top of the world. Cocoa is nine dollars. NINE.' },
+  { x: -1640, z: 330, r: 95, y: 15, name: 'Slippery Lake', k: 'ice', job: 1, leg: 0, say: 'That is a lake. It is frozen. The brakes are now a suggestion.' },
+  { x: -2030, z: -130, r: 36, name: 'A Very Large Cave', k: 'den', leg: 0, say: 'Those footprints are bigger than my car.' },
+  { x: -1980, z: 460, r: 46, name: 'Almost the North Pole', k: 'pole', job: 1, shop: 1, home: 1, leg: 0, say: 'The real one was over budget. This one has parking.' },
+  { x: -1250, z: -330, r: 46, name: 'Fondue Junction', k: 'station', job: 1, home: 1, leg: 0, say: 'The cheese train stops here. When it stops.' },
+  { x: 4300, z: 60, r: 66, name: 'Banana Bay', k: 'tiki', job: 1, shop: 1, home: 1, leg: 4, say: 'Islands! Real ones! I am putting this down as a business trip.' },
+  { x: 4800, z: -480, r: 27, y: 72, name: 'Temple of the Big Coconut', k: 'temple', job: 1, leg: 4, say: 'An ancient temple. Touch nothing. You are going to touch something.' },
+  { x: 5190, z: 340, r: 46, name: 'Skull Rock', k: 'skull', job: 1, home: 1, leg: 4, say: 'A rock shaped like a skull. Subtle. Pirates never were.' },
+  { x: 4640, z: 540, r: 25, name: 'Castaway Cay', k: 'cast', job: 1, leg: 4, say: 'Somebody lives here. He has named the coconuts.' },
+  { x: 5150, z: -250, r: 31, name: 'Crab Key', k: 'crab', job: 1, leg: 4, say: 'Nice beach. Why does it have eyes?' },
 ];
 const near = (x, a, b, c, d) => envl(a, b, c, d, x);
 function wildH(x, z) {
@@ -40,11 +55,14 @@ function wildH(x, z) {
   const crest = 0.62 * rg * rg + 0.26 * rg2 + 0.12 * (n2 + 1); let h = 12 + n * 13 + n2 * 4.5;
   if (x > 1100) h = lerp(h, 25 + n * 5 + n2 * 2, smooth(1100, 1160, x)); if (x > 2160) h = lerp(h, 11 + n * 6 + n2 * 2, smooth(2160, 2230, x));
   // mountain ranges: one at every storm gate, and one round the edge of the map
-  const land = 1 - smooth(2540, 2640, x), gate = Math.max(near(x, 432, 505, 572, 640), 0.84 * near(x, 905, 972, 1078, 1122), 0.74 * near(x, 2206, 2275, 2380, 2442)), edge = Math.max(smooth(860, 1010, az), smooth(-800, -960, x)) * land; h += Math.max(gate * 190, edge * 210) * crest;
+  const land = 1 - smooth(2540, 2640, x), gate = Math.max(near(x, 432, 505, 572, 640), 0.84 * near(x, 905, 972, 1078, 1122), 0.74 * near(x, 2206, 2275, 2380, 2442)), edge = Math.max(smooth(860, 1010, az), smooth(-2210, -2370, x)) * land; h += Math.max(gate * 190, edge * 210) * crest;
+  // the range between the farm country and the snow, with one pass through it
+  { const s = smooth(-960, -1140, x); if (s > 0) h = lerp(h, 22 + n * 13 + n2 * 3, s); h += near(x, -1070, -1005, -940, -865) * 165 * crest * smooth(40, 175, Math.abs(z - 258)); }
   // the canyon runs right across the map
   const can = smooth(1346, 1353, x) * (1 - smooth(2016, 2023, x)); if (can > 0) { const m = vnoise(x * 0.0125 + 9, z * 0.0125), t = smooth(0.26, 0.31, m) * (46 + 34 * vnoise(x * 0.005, z * 0.005 + 2)); h = lerp(h, -60 + n2 * 3 + (az > 240 ? t : 0) + edge * 60 * rg, can); for (const q of TABLES) { const d = Math.hypot(x - q[0], z - q[1]) + n2 * 5; if (d < q[2] + 12) h = lerp(q[3], h, smooth(q[2], q[2] + 9, d)); } }
   // the sea, and the island at the end of it
   const sea = smooth(2556, 2636, x + n * 40), isle = 1 - smooth(0.86, 1.12, Math.hypot((x - 3330) / 330, z / 540) + n * 0.22 + n2 * 0.05); h = lerp(h, -15 + n2 * 4, sea); h = lerp(h, 7 + n * 5 + n2 * 2, isle * sea);
+  if (x > ISLES_X - 160) for (const [ix, iz, r, t] of ISLES) { const d = Math.hypot(x - ix, z - iz) + n * 22 + n2 * 5; if (d < r + 120) h = Math.max(h, lerp(t + n2 * 1.5, -15, smooth(r * 0.72, r * 0.72 + 105, d))); }
   for (const [px, pz, ph, pr] of PEAKS) { const d = Math.hypot(x - px, z - pz); if (d < pr) { const k = 1 - d / pr, w = k * k * (3 - 2 * k); h = Math.max(h, lerp(h, (h < 0 ? 0 : h * 0.4) + ph * Math.pow(k, 1.12) * (0.74 + 0.36 * rg * (1 - k * 0.7) + 0.2 * k), smooth(0, 0.16, k))) + w * n2 * 5; } }
   { const d = Math.hypot(x - 3480, z + 560); if (d < 46) h = Math.min(h, 92 + d * 1.1); } // crater
   return h;
@@ -75,6 +93,13 @@ const ROADS = [
   { p: [at0(2130), [2132, -130], [2150, -260], [2150, -360], [2110, -430]] }, { p: [at0(2130), [2132, 150], [2115, 280], [2115, 400]] },
   { p: [at0(2524), [2532, 130], [2526, 230], [2530, 330]] }, { p: [at0(2524), [2532, -130], [2526, -250], [2530, -360]] },
   { p: [[3150, 0], [3190, 110], [3250, 200], [3330, 262]] }, { p: [[3150, 0], [3195, -140], [3250, -270], [3290, -390]] },
+  { p: [[-650, 262], [-770, 252], [-880, 258], [-1000, 260], [-1120, 256], [-1230, 250], [-1330, 250]] }, { p: [[-1330, 250], [-1430, 170], [-1450, 50], [-1410, -90], [-1330, -220], [-1250, -330]] },
+  { p: [[-1330, 250], [-1440, 300], [-1545, 330]] }, { p: [[-1450, 50], [-1570, -30], [-1720, -80], [-1880, -110], [-2030, -130]] }, { p: [[-1570, -30], [-1570, -160], [-1560, -320], ...spiral(-1850, -640, 340, 14, 0.66, 2.3)] },
+  { p: [[-1440, 300], [-1520, 420], [-1640, 490], [-1810, 500], [-1980, 460]] }, { p: [[-1980, 460], [-2070, 330], [-2090, 150], [-2070, 0], [-2030, -130]] },
+  { p: [[-1850, -632], [-1838, -560], [-1800, -440], [-1826, -320], [-1772, -215], [-1720, -80]], half: 11, piste: 1 },
+  { p: [[-1250, -358], [-1140, -384], [-1096, -500], [-1130, -630], [-1240, -700], [-1370, -650], [-1430, -520], [-1392, -396], [-1250, -358]], half: 2.6, track: 1 },
+  { p: [[4300, 60], [4376, 12], [4420, 70], [4384, 140], [4300, 172], [4216, 136], [4196, 50], [4240, -20], [4300, 60]] }, { p: [[4640, -330], [4668, -352], ...spiral(4800, -480, 176, 12, 2.34, 1.7)] },
+  { p: [[5110, 330], [5150, 345], [5190, 340]] },
 ].map((r) => ({ half: 5, ...r, pts: line(r.p) }));
 // Bridges, ramps and other tilted boards you can drive on. ux,uz: along it. sl: slope. hl, hw: half length and half width.
 const DECKS = [], deck = (x, y, z, ux, uz, hl, hw, o = {}) => { const d = { x, y, z, ux, uz, hl, hw, sl: 0, sag: 0, rr: hl * hl + hw * hw + 1, ...o }; DECKS.push(d); return d; };
@@ -84,6 +109,8 @@ for (const R of ROADS) { // heights along each road: start from the land, pin th
   P.forEach(([x, z], i) => { Y[i] = padLand(x, z); const m = Math.abs(z - pathZ(x)); if (x > -120 && x < 3264 && Math.abs(z) < 200 && m < 13) { Y[i] = landRow(x)[0]; pin[i] = 1; } for (const q of PLACES) if (Math.hypot(x - q.x, z - q.z) < q.r) { Y[i] = q.y; pin[i] = 1; } });
   if (R.strip) { Y.fill(PLACES[4].y); pin.fill(1); }
   R.cross = []; for (const r of RIVERS) for (let i = 1; i < n; i++) for (let j = 1; j < r.pts.length; j++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], [cx, cz] = r.pts[j - 1], [dx, dz] = r.pts[j], q = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx); if (Math.abs(q) < 1e-6) continue; const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / q, u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / q; if (t < 0 || t > 1 || u < 0 || u > 1) continue; const L = Math.hypot(bx - ax, bz - az), M = Math.hypot(dx - cx, dz - cz), sn = Math.abs(q) / (L * M); R.cross.push({ i, x: ax + (bx - ax) * t, z: az + (bz - az) * t, ux: (bx - ax) / L, uz: (bz - az) / L, hl: (r.w + BSOFT + 3) / Math.max(0.6, sn), at: D[i - 1] + L * t }); }
+  if (P[0][0] < -900 || P[0][0] > 4000) for (const i of [0, n - 1]) if (!pin[i]) for (const o of ROADS) { if (o === R) break; if (!o.y) continue; const j = o.pts.findIndex((q) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1]) < 5); if (j >= 0) { Y[i] = o.y[j]; pin[i] = 1; break; } } // a side road starts at the height of the road it leaves
+  if (R.piste) for (let i = 1; i < n - 1; i++) if (!pin[i]) for (const o of ROADS) { if (o === R) break; const j = o.pts.findIndex((q) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1]) < 8); if (j >= 0) { Y[i] = o.y[j]; pin[i] = 1; } } // the ski run meets the road at every bend
   const relax = (k) => { const T = new Float32Array(n); for (; k--;) { T.set(Y); for (let i = 1; i < n - 1; i++) if (!pin[i]) Y[i] = Math.max(3.4, T[i - 1] * 0.3 + T[i] * 0.4 + T[i + 1] * 0.3); } }; relax(30);
   for (const c of R.cross) { const y = clamp(Y[c.i], 6, 11); c.y = y; for (let i = 0; i < n; i++) if (Math.abs(D[i] - c.at) < c.hl + 7) { Y[i] = y; pin[i] = 1; } deck(c.x, y + 0.12, c.z, c.ux, c.uz, c.hl, 4.3, { kind: DECKS.length % 2 ? 'covered' : 'truss' }); } relax(1100);
 }

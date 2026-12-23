@@ -24,7 +24,7 @@ function groundNormal(x, z, y, out) {
 }
 // ---- water: a lake with its river, and the ocean
 const waterAmp = (x) => (x < 1300 ? 0.16 + 0.14 * smooth(900, 950, x) : 0.2 + 1.05 * envl(2620, 2700, 2960, 3050, x));
-const hasWater = (x, z = 0) => (x > 640 && x < 1165) || x > 2555 || (x < 478 && (z > 236 || z < -236));
+const hasWater = (x, z = 0) => (x > 640 && x < 1165) || x > 2555 || (x < 478 && (z > 236 || z < -236 || x < -125));
 function waterAt(x, z, t) {
   if (!hasWater(x, z)) return -1e9;
   return waterAmp(x) * (Math.sin(x * 0.07 + t * 1.1) * 0.55 + Math.sin(z * 0.09 - t * 0.9 + x * 0.03) * 0.35 + Math.sin((x + z) * 0.17 + t * 1.7) * 0.18);
@@ -32,10 +32,11 @@ function waterAt(x, z, t) {
 const FALLS_X = 1036;
 // ---- slippery places
 const MUD = [{ x0: 236, x1: 258, g: 0.42 }, { x0: 2238, x1: 2262, g: 0.4 }, { x0: 2346, x1: 2397, g: 0.26 }];
-function gripAt(x, z) { const d = Math.abs(z - pathZ(x)); for (const m of MUD) if (x > m.x0 && x < m.x1) return m.g; if (d < 6) return 1; const q = roadAt(x, z); return q && q.d < 6 ? 1 : 0.76; }
+function gripAt(x, z) { if (x < SNOW) { const p = PLACES[ICE]; if (Math.hypot(x - p.x, z - p.z) < p.r - 1) return 0.13; const q = roadAt(x, z); return q && q.d < q.r.half + 1 ? 0.84 : 0.66; } const d = Math.abs(z - pathZ(x)); for (const m of MUD) if (x > m.x0 && x < m.x1) return m.g; if (d < 6) return 1; const q = roadAt(x, z); return q && q.d < 6 ? 1 : 0.76; }
 // ---- winch posts
 const ANCHORS = [[272, 5], [2272, -5], [2366, 4.5], [2384, -4.5], [2404, 4.5], [2422, -4.5]].map(([x, dz]) => { const z = pathZ(x) + dz; return [x, groundAt(x, z) + 1.5, z]; });
 // ---- checkpoints (hubs)
+const ICE = PLACES.findIndex((p) => p.k === 'ice');
 const HUBS = [
   { x: 14, name: 'Soggy Bottom Campground', form: 'rv' }, { x: 632, name: 'Duck Dock', form: 'rv' }, { x: 1160, name: 'Budget Airstrip', form: 'rv' },
   { x: 2098, name: 'Bargain Runway', form: 'rv', r: 118 }, { x: 2538, name: 'Barnacle Harbor', form: 'rv' }, { x: 3084, name: "Grandma's Island", form: 'boat' },

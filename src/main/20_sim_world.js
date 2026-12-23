@@ -22,9 +22,10 @@ function streamSolids(p, force) {
   }
 }
 // ---- scenery that matters to physics (the art module draws the same lists)
+const ROCK_SEED = 5;
 const TREES = [], ROCKS = [], COWS = [], ARCHES = [];
 (function scatter() {
-  const R = RNG(77);
+  let R = RNG(77);
   for (let i = 0; i < 1900; i++) {
     const x = -112 + R() * 712, z = (R() * 2 - 1) * 175, d = Math.abs(z - pathZ(x)), y = groundAt(x, z);
     if (d < 9.5 || (x > -22 && x < 62 && d < 34) || (x > 484 && Math.abs(z) < 20) || (x > 311 && x < 353 && y < 5)) continue;
@@ -37,12 +38,13 @@ const TREES = [], ROCKS = [], COWS = [], ARCHES = [];
     TREES.push({ x, y, z, s: 0.7 + R() * 0.7, k: x > 3040 ? 1 : x > 2160 && x < 2540 ? 3 : R() < 0.5 ? 1 : 0, r: R() * TAU });
   }
   for (let i = TREES.length; i--;) { const t = TREES[i], q = roadAt(t.x, t.z); if (q && q.d < 11) TREES.splice(i, 1); }
-  for (let i = 0; i < 42000 && TREES.length < 10500; i++) { // the wild country: thick in patches, none on roads, rock or snow
-    const x = WORLD.x0 + R() * (3720 - WORLD.x0), z = (R() * 2 - 1) * (WORLD.z - 10), t = R(); if (inCore(x, z) || (x > 2640 && x < 3000 && t > 0.5)) continue; const y = groundAt(x, z); if (y < 1.6 || y > 118 + R() * 20 || R() > 0.6 + 0.95 * vnoise(x * 0.009, z * 0.009 + 5)) continue;
+  for (let i = 0; i < 66000 && TREES.length < 15500; i++) { // the wild country: thick in patches, none on roads, rock or snow
+    const x = WORLD.x0 + R() * (WORLD.x1 - 100 - WORLD.x0), z = (R() * 2 - 1) * (WORLD.z - 10), t = R(); if (inCore(x, z) || (x > 2640 && x < 3000 && t > 0.5)) continue; const y = groundAt(x, z); if (y < 1.6 || y > (x < SNOW ? 170 : 118) + R() * 20 || R() > 0.6 + 0.95 * vnoise(x * 0.009, z * 0.009 + 5)) continue;
     const q = roadAt(x, z); if ((q && q.d < q.r.half + 6) || placeAt(x, z, -2) || (x > 1340 && x < 2026 && (y < 10 || R() < 0.75)) || Math.hypot(groundAt(x + 4, z) - groundAt(x - 4, z), groundAt(x, z + 4) - groundAt(x, z - 4)) > 8.4) continue;
-    TREES.push({ x, y, z, s: 0.8 + R() * 0.85, k: x > 3000 || (y < 8 && R() < 0.5) ? 1 : x > 1160 && x < 2200 ? (R() < 0.5 ? 3 : 0) : R() < 0.74 || y > 45 ? 0 : 1, r: R() * TAU });
+    TREES.push({ x, y, z, s: 0.8 + R() * 0.85, k: x > 3700 ? (R() < 0.8 ? 4 : 1) : x < SNOW ? 5 : x > 3000 || (y < 8 && R() < 0.5) ? 1 : x > 1160 && x < 2200 ? (R() < 0.5 ? 3 : 0) : R() < 0.74 || y > 45 ? 0 : 1, r: R() * TAU });
   }
   for (const t of TREES) if (Math.abs(t.z - pathZ(t.x)) < 60 || !inCore(t.x, t.z) || (roadAt(t.x, t.z) || { d: 99 }).d < 40) { solidCyl(t.x, t.y - 1, t.z, 0.5 * t.s, 9 * t.s); t.solid = SOLIDS[SOLIDS.length - 1]; t.solid.tree = t; }
+  R = RNG(ROCK_SEED); // the rocks on the delivery route keep their own dice, so growing the map elsewhere never moves them
   for (let i = 0; i < 60; i++) { // lake and river rocks
     const x = 720 + R() * 380, w = landRow(x)[1], z = pathZ(x) + (R() * 2 - 1) * (w - 4); if (Math.abs(z - pathZ(x)) < (w > 60 ? 13 : 8)) continue;
     ROCKS.push({ x, y: -0.6, z, r: 1.4 + R() * 2.4, k: 0 });
@@ -52,7 +54,7 @@ const TREES = [], ROCKS = [], COWS = [], ARCHES = [];
   for (let i = 0; i < 330; i++) { // sandstone boulders along the valley sides
     const x = -100 + R() * 3330, w = landRow(x)[1], r = 1.6 + R() * R() * 6.5, s = R() < 0.5 ? -1 : 1, z = pathZ(x) + s * (r + 8 + R() * (w + 12)), y = groundAt(x, z); if (Math.abs(z) > 200 || y < 0.5 || (x > 478 && x < 612) || (x > 1210 && x < 2170) || (x > -20 && x < 60 && Math.abs(z) < 30) || (x > 308 && x < 354) || Math.hypot(groundAt(x + 3, z) - groundAt(x - 3, z), groundAt(x, z + 3) - groundAt(x, z - 3)) > 4.4) continue; ROCKS.push({ x, y: y - r * 0.2, z, r, k: 2 }); }
   for (let i = ROCKS.length; i--;) { const r = ROCKS[i], q = roadAt(r.x, r.z); if (q && q.d < 6 + r.r) ROCKS.splice(i, 1); }
-  for (let i = 0; i < 520; i++) { const x = WORLD.x0 + 20 + R() * 4500, z = (R() * 2 - 1) * (WORLD.z - 20), r = 1.4 + R() * R() * 7, y = groundAt(x, z), q = roadAt(x, z); if (x > 4000 || inCore(x, z) || y < 1 || (x > 1340 && x < 2026 && y < 0) || (q && q.d < q.r.half + r + 4) || placeAt(x, z, r) || Math.hypot(groundAt(x + 4, z) - groundAt(x - 4, z), groundAt(x, z + 4) - groundAt(x, z - 4)) > 9) continue; ROCKS.push({ x, y: y - r * 0.2, z, r, k: 2 }); }
+  for (let i = 0; i < 760; i++) { const x = WORLD.x0 + 20 + R() * 7600, z = (R() * 2 - 1) * (WORLD.z - 20), r = 1.4 + R() * R() * 7, y = groundAt(x, z), q = roadAt(x, z); if (inCore(x, z) || y < 1 || (x > 1340 && x < 2026 && y < 0) || (q && q.d < q.r.half + r + 4) || placeAt(x, z, r) || Math.hypot(groundAt(x + 4, z) - groundAt(x - 4, z), groundAt(x, z + 4) - groundAt(x, z - 4)) > 9) continue; ROCKS.push({ x, y: y - r * 0.2, z, r, k: 2 }); }
   for (const r of ROCKS) { solidSph(r.x, r.y, r.z, r.r * 0.92); r.solid = SOLIDS[SOLIDS.length - 1]; }
   for (const x of [150, 196, 286, 372, 428]) COWS.push({ x, z: pathZ(x) + (R() * 2 - 1) * 3, ph: R() * TAU, hit: 0 });
 })();
@@ -94,6 +96,7 @@ const CARGO_TYPES = {
   ball: { half: [0.24, 0.24, 0.24], mass: 24, name: 'bowling ball', sphere: true }, chicken: { half: [0.22, 0.26, 0.26], mass: 3, name: 'chicken' },
   barrel: { half: [0.28, 0.36, 0.28], mass: 18, name: 'spicy barrel' }, duck: { half: [0.36, 0.34, 0.4], mass: 2, name: 'emergency duck' },
   bomb: { half: [0.3, 0.3, 0.3], mass: 5, name: 'bomb', sphere: true }, rock: { half: [1.35, 1.35, 1.35], mass: 620, name: 'boulder', sphere: true, fixed: true },
+  snow: { half: [0.55, 0.55, 0.55], mass: 6, name: 'snowball', sphere: true, fixed: true },
 };
 const cargo = []; let nextCargo = 1;
 function makeCargo(type, frame, x, y, z) {

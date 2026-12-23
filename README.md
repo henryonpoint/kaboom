@@ -33,6 +33,8 @@ Gold hoops start races for the RV and the boat and ring courses for the plane. P
 
 Also new: hitchhikers with opinions (stop next to them, keep them happy, get stars and a fare), rain with working wipers and slippery roads, a flying saucer at night (three bombs bring it down), three dances (B on foot), and a cabin radio with five stations (N aboard).
 
+The world now also has snow country in the west and the Loose Change Islands past Grandma's, with eleven adventures spread across the whole map: a yeti, an avalanche, a cheese train, penguins, a ghost ship, a giant crab and more. Park next to anybody under a gold exclamation mark. Pick where to start under Play now.
+
 ## For developers
 
 Read `docs/DESIGN.md`. Sources are in `src/`; `node build.mjs` writes `index.html`. GitHub Pages serves the `main` branch, so pushing it publishes the game.
