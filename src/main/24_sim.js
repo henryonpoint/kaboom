@@ -3,7 +3,7 @@
 const SEATS = [[-0.8, FLOOR, -2.85, 0], [0.8, FLOOR, -2.85, 0], [-1.1, FLOOR, -0.02, 0], [-1.1, FLOOR, -1.74, Math.PI]];
 const PROB_SPOTS = { fire: [[1.33, -0.1, 2.75], [1.36, 0.2, -0.35], [-1.5, 0.5, 0.95], [0.2, 1.1, 3.2], [-1.2, -0.2, 3.3]], leak: [[0.5, FLOOR, -1.9], [0.1, FLOOR, -0.5], [0.5, FLOOR, 0.9], [0.2, FLOOR, 2.2], [0.3, FLOOR, 3.6]] };
 const TF_TIME = 2.2;
-const newState = () => ({ form: 'rv', tf: null, hp: 100, fuel: 100, water: 0, health: 100, stam: 100, cp: 0, burgers: 3, coffee: 3, kits: 2, gate: 0, door: 1, probs: [], cake: 100, tips: 0, winch: { f: null, r: null }, anchor: false, gear: 1, auto: true, viol: 0, cruise: false, stall: 0, cough: 0, gust: 0, won: 0, t0: 0, rings: 0, octo: null, crew: 1, falls: 0, booms: 0, rub: 0, up: { eng: 0, tank: 0, arm: 0, boom: 0 }, found: 0, gn: 0, shacks: 0, job: null, done: 0, sky: null, skyWon: 0, octoRan: 0 });
+const newState = () => ({ form: 'rv', tf: null, hp: 100, fuel: 100, water: 0, health: 100, stam: 100, cp: 0, burgers: 3, coffee: 3, kits: 2, gate: 0, door: 1, probs: [], cake: 100, tips: 0, winch: { f: null, r: null }, anchor: false, gear: 1, auto: true, viol: 0, cruise: false, stall: 0, cough: 0, gust: 0, won: 0, t0: 0, rings: 0, octo: null, crew: 1, falls: 0, booms: 0, rub: 0, up: { eng: 0, tank: 0, arm: 0, boom: 0 }, found: 0, gn: 0, shacks: 0, job: null, done: 0, sky: null, skyWon: 0, octoRan: 0, carry: [] });
 const LINES = {
   start: "KaBoom Moving and Storage, this is Doreen. One cake. One grandma. She turns one hundred today. Do not drop it.",
   hub1: 'Tunnel cleared! That is Goose Lake ahead. Try the boat button before you get wet. Or after. I am not your mother.',
@@ -40,6 +40,7 @@ const Sim = {
       if (c.type === 'rock' && Math.hypot(b.position.x - x, b.position.y - y, b.position.z - z) < 4.6 * Math.sqrt(pow)) { c.gone = 1; this.fx('shatter', { x: +b.position.x.toFixed(1), y: +b.position.y.toFixed(1), z: +b.position.z.toFixed(1) }); continue; }
       if (c.frame === 'w') { if (push(b.position.x, b.position.y, b.position.z, c.type === 'rock' ? 19 : 15)) { b.velocity.x += _v.x; b.velocity.y += _v.y; b.velocity.z += _v.z; b.angularVelocity.set(Math.random() * 8 - 4, Math.random() * 8 - 4, Math.random() * 8 - 4); if (c.type === 'cake') c.bump = 7; } }
       else if (f > 0.2) { b.velocity.y += 5 * f * pow; b.velocity.x += (Math.random() - 0.5) * 6 * f; b.velocity.z += (Math.random() - 0.5) * 6 * f; } }
+    for (const c of cargo) if (Loot.can(c)) { const q = this.spot(c); if (Math.hypot(q.x - x, q.y - y, q.z - z) < R * (c.frame === 'v' ? 0.32 : 0.5)) c.pry = 1; } // a close bang is one way to open a crate
     const trees = []; for (const t of TREES) if (!t.down && Math.hypot(t.x - x, t.z - z) < R * 0.72 && Math.abs(t.y - y) < 12) { fellTree(t); trees.push(t.i); if (trees.length > 24) break; }
     const rocks = []; for (const r of ROCKS) if (!r.down && Math.hypot(r.x - x, r.z - z) < R * 0.5 + r.r * 0.6 && Math.abs(r.y - y) < 8) { fellTree(r); rocks.push(r.i); }
     BARRELS.forEach((b, i) => { if (!b.gone && Math.hypot(b.x - x, barrelY(b) - y, b.z - z) < R * 0.85) this.popBarrel(i, 0.1 + Math.random() * 0.22); });
@@ -115,8 +116,10 @@ const Sim = {
       case 'stam': S.stam = clamp(S.stam - clamp(+o.n || 0, 0, 4), 0, 100); break;
       case 'ouch': S.health = Math.max(0, S.health - clamp(+o.n || 0, 0, 25)); if (S.health <= 0) this.wreck('The whole crew is seeing stars.'); break;
       case 'grab': { const c = cargo.find((q) => q.id === o.id); if (c && !c.held && !CARGO_TYPES[c.type].fixed) { for (const q of cargo) if (q.held === from) q.held = 0; c.held = from; this.fx('grab', { t: c.type }); } break; }
-      case 'throw': for (const c of cargo) if (c.held === from) { c.held = 0; const p = clamp(+o.p || 0, 0, 12), L = Math.hypot(o.x, o.y, o.z) || 1; c.body.velocity.set(o.x / L * p, o.y / L * p + (p > 1 ? 1.5 : 0), o.z / L * p); if (c.frame === 'w' && o.v) c.body.velocity.vadd(new CANNON.Vec3(...o.v), c.body.velocity); if (c.type === 'bomb' && !c.fuse) c.fuse = 2.4; this.fx('throw', { b: c.type === 'bomb' ? 1 : 0 }); } break;
-      case 'shove': this.fx('shove', { to: o.to, x: +o.x || 0, z: +o.z || 0 }); break;
+      case 'pry': { const c = cargo.find((q) => q.id === o.id); if (c && Loot.can(c) && G.time - (c.pt || -9) > 0.12) { c.pt = G.time; c.pry = (c.pry || 0) + 0.17; this.fx('pry', this.spot(c)); } break; }
+      case 'throw': for (const c of cargo) if (c.held === from) { c.held = 0; c.thrT = G.time; c.thrBy = G.net ? G.net.keyNid(from) : 0; const p = clamp(+o.p || 0, 0, 12), L = Math.hypot(o.x, o.y, o.z) || 1; c.body.velocity.set(o.x / L * p, o.y / L * p + (p > 1 ? 1.5 : 0), o.z / L * p); if (c.frame === 'w' && o.v) c.body.velocity.vadd(new CANNON.Vec3(...o.v), c.body.velocity); if (c.type === 'bomb' && !c.fuse) c.fuse = 2.4; this.fx('throw', { b: c.type === 'bomb' ? 1 : 0 }); } break;
+      case 'punch': case 'lift': case 'toss': case 'wiggle': case 'bowl': Brawl.cmd(from, o); break;
+      case 'shove': if (Brawl.on()) this.fx('shove', { to: o.to, x: +o.x || 0, z: +o.z || 0 }); break;
       case 'cow': this.fx('cow', { i: o.i }); break;
       case 'lob': if (seat !== undefined || from === 'me' && this.bot) this.lob(from, o); break;
       case 'bomb': { if (cargo.filter((q) => q.type === 'bomb').length > 9) break; const P = this.holder(from); if (!P) break; for (const q of cargo) if (q.held === from) q.held = 0; const c = makeCargo('bomb', P.f, P.h[0], P.h[1], P.h[2]); c.held = from; this.fx('grab', { t: 'bomb' }); break; }
@@ -155,10 +158,12 @@ const Sim = {
       if (c.bump > 3.4 && c.cool <= 0) { c.cool = 0.4; const v = c.bump; this.fx('thud', { v: +v.toFixed(1), t: c.type }); if (c.type === 'cake') S.cake = Math.max(5, S.cake - (v - 3) * 1.1); if (c.type === 'barrel' && v > 6.2 && c.frame === 'v' && Math.random() < 0.6) { c.gone = 1; const q = Vehicle.toWorld(_v.set(b.position.x, b.position.y, b.position.z), V3()); this.blasts.push({ t: 0.05, x: q.x, y: q.y, z: q.z, p: 1.1 }); this.say('That was the spicy barrel.', 'spicy', 8); } }
       if (c.type !== 'bomb') c.bump = 0;
     }
+    for (const c of cargo.slice()) if (c.pry >= 1 && !c.gone && Loot.can(c)) Loot.open(c);
     for (const c of cargo.slice()) if (c.gone && cargo.includes(c)) dropCargo(c);
   },
+  spot(c) { const p = c.body.position, q = c.frame === 'v' ? Vehicle.toWorld(_v.set(p.x, p.y, p.z), V3()) : p; return { x: +q.x.toFixed(1), y: +q.y.toFixed(1), z: +q.z.toFixed(1) }; },
   holder(id) { return G.net ? G.net.pose(id) : G.me && G.me.poseMsg(); },
-  loadout(i) { const S = G.S, add = { 1: ['crate'], 2: ['ball', 'ball'], 3: ['chicken', 'chicken'], 4: ['barrel'] }[i] || []; for (const t of add) makeCargo(t, 'v', (Math.random() - 0.3) * 0.8, 0.3 + Math.random() * 0.4, 2.5 + Math.random()); S.burgers = Math.min(6, S.burgers + 2); S.coffee = Math.min(6, S.coffee + 2); S.kits = Math.min(4, S.kits + 1); S.fuel = 100; S.hp = Math.min(100, S.hp + 45); S.health = 100; S.stam = 100; },
+  loadout(i) { const S = G.S, add = { 1: ['crate'], 2: ['ball', 'ball', 'crate'], 3: ['chicken', 'chicken', 'crate'], 4: ['barrel', 'crate'] }[i] || []; for (const t of add) makeCargo(t, 'v', (Math.random() - 0.3) * 0.8, 0.3 + Math.random() * 0.4, 2.5 + Math.random()); S.burgers = Math.min(6, S.burgers + 2); S.coffee = Math.min(6, S.coffee + 2); S.kits = Math.min(4, S.kits + 1); S.fuel = 100; S.hp = Math.min(100, S.hp + 45); S.health = 100; S.stam = 100; },
   // ---------------------------------------------------------------- checkpoints and the anti skip rule
   stepProgress(dt) {
     Side.edge(dt);
@@ -215,7 +220,7 @@ const Sim = {
   tick(h) {
     const b = Vehicle.body; G.time += h; if (this.dead) { this.dead -= h; if (this.dead <= 0) { this.dead = 0; this.respawn(); } } this.driverInput(h); this.stepTransform(h); streamSolids(b.position);
     const v0 = { x: b.velocity.x, y: b.velocity.y, z: b.velocity.z }; Vehicle.step(h); phys.step(h); Vehicle.after(h, v0);
-    const g = Vehicle.gl; cabin.gravity.set(g.x, g.y, g.z); this.stepCargo(h); cabin.step(h); this.stepBlasts(h); for (const c of cargo) if (c.type === 'bomb') c.bump = 0; this.stepHazards(h); this.stepProgress(h); Side.step(h);
+    const g = Vehicle.gl; cabin.gravity.set(g.x, g.y, g.z); this.stepCargo(h); cabin.step(h); this.stepBlasts(h); for (const c of cargo) if (c.type === 'bomb') c.bump = 0; this.stepHazards(h); this.stepProgress(h); Side.step(h); Brawl.step(h);
   },
 };
 const cowX = (c) => c.x + Math.sin(G.time * 0.16 + c.ph) * 3, cowZ = (c) => c.z + Math.sin(G.time * 0.23 + c.ph * 2) * 5;
