@@ -114,7 +114,10 @@ const CONTROLLERS = {
       if (S.auto) { if (S.gear < 4 && s > top * 0.86 && I.y > 0) Sim.shift(1, true); else if (S.gear > 1 && s < this.top[S.gear - 2] * 0.55) Sim.shift(-1, true); }
       V.wheels(dt, S, I.y >= 0 || V.speed < 1 ? I.y : 0, Math.max(I.brake, I.y < 0 && V.speed > 1 ? 0.8 : 0), wet > 0.5 ? 0.1 : 1, (V.shift > 0 ? 0 : 1) * (s > top ? 0.05 : 1) * [9.2, 6.6, 4.9, 3.6][S.gear - 1] * V.power());
       if (Math.abs(I.y) > 0.1) S.fuel = Math.max(0, S.fuel - dt * 0.12);
-      if (wet > 0.4) { S.water = Math.min(1, S.water + dt * 0.055); const d = V.fwd; V.body.velocity.x += d.x * I.y * dt * 1.2; V.body.velocity.z += d.z * I.y * dt * 1.2; }
+      if (wet > 0.15) { // wading: the wheels churn, and near a shore they find the bottom and haul it out
+        const d = V.fwd, deep = V.pos.y - 1.5 - groundAt(V.pos.x, V.pos.z, -50), shore = 1 - smooth(1.5, 5, deep), ahead = groundAt(V.pos.x + d.x * 9, V.pos.z + d.z * 9, -50) - groundAt(V.pos.x, V.pos.z, -50), v = V.speed; if (wet > 0.4) S.water = Math.min(1, S.water + dt * lerp(0.03, 0.008, shore));
+        const a = I.y * (3.4 + 5.5 * shore) * clamp(1 - Math.abs(v) / 8, 0, 1) * (S.fuel > 0 ? 1 : 0.6); V.body.velocity.x += d.x * a * dt; V.body.velocity.z += d.z * a * dt; if (I.y > 0.1 && ahead > 0.4 && shore > 0.3 && v < 5) V.body.velocity.y += dt * Math.min(5, ahead * 1.6); V.body.angularVelocity.y += (-I.x * 0.8 * (I.y < 0 ? -1 : 1) - V.body.angularVelocity.y) * dt * 2 * Math.min(1, wet);
+      }
     },
   },
   // Plane: forgiving angles, stingy fuel, one engine stronger than the other
@@ -160,7 +163,10 @@ const CONTROLLERS = {
         if (S.anchor) { b.velocity.x *= 1 - dt * 2.5; b.velocity.z *= 1 - dt * 2.5; }
         const x = V.pos.x; if (x > 930 && x < 1115) { const dx = x + 6, dz = pathZ(dx) - pathZ(x); b.velocity.x += dt * 1.1; b.velocity.z += dt * 1.1 * dz / 6; } // river current
         if (Math.abs(I.y) > 0.1) S.fuel = Math.max(0, S.fuel - dt * 0.16);
-      } else if (!V.airborne) { // beached: it flops along like a sad seal
+      }
+      // running aground: the hull has rollers under it, so it slides up a beach and off again
+      const deepB = V.pos.y - 1.6 - groundAt(V.pos.x, V.pos.z, -50); if (deepB < 1.2 && wet > 0.02 && Math.abs(I.y) > 0.1 && Math.abs(vf) < 5) { const a = I.y * 9 * dt; b.velocity.x += V.fwd.x * a; b.velocity.z += V.fwd.z * a; if (groundAt(V.pos.x + V.fwd.x * 8 * Math.sign(I.y), V.pos.z + V.fwd.z * 8 * Math.sign(I.y), -50) > groundAt(V.pos.x, V.pos.z, -50) + 0.3) b.velocity.y += dt * 5; }
+      if (wet <= 0.2 && !V.airborne) { // beached: it flops along like a sad seal
         const hop = Math.sin(G.time * 7) > 0.6 && Math.abs(I.y) > 0.2 ? 1 : 0; if (hop) { b.velocity.x += V.fwd.x * I.y * dt * 9; b.velocity.z += V.fwd.z * I.y * dt * 9; b.velocity.y += dt * 9; } b.angularVelocity.y += -I.x * dt * 2 * hop;
       }
       S.water = clamp(S.water + dt * (wet > 0.2 ? 0.0028 + 0.011 * S.probs.filter((p) => p.t === 'leak').length * Sim.crewScale() : -0.03), 0, 1);

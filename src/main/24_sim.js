@@ -75,10 +75,10 @@ const Sim = {
     return true;
   },
   transform(form) {
-    const S = G.S; if (!FORMS.includes(form) || S.won || this.dead) return;
+    const S = G.S; if (!FORMS.includes(form) || this.dead) return;
     if (S.tf) { if (S.tf.to === form) return; S.tf = null; S.stall = 1; this.fx('jam', { s: 'Two buttons at once. It jammed.' }); return; } // interrupted by a crewmate
     if (S.form === form) { this.fx('nope', {}); return; }
-    S.tf = { to: form, t: 0, dur: TF_TIME * (S.water > 0.5 ? 1.4 : 1), bad: 0 };
+    if (S.form === 'boat' && form === 'rv') S.water = Math.min(S.water, 0.15); S.tf = { to: form, t: 0, dur: TF_TIME * (S.water > 0.5 ? 1.4 : 1), bad: 0 };
     const V = Vehicle, risk = clamp((55 - S.hp) / 130, 0, 0.4) + (S.water > 0.6 ? 0.2 : 0) + (V.up && V.up.y < 0.6 ? 0.35 : 0) + (S.viol > 0.6 ? 0.3 : 0);
     if (!this.canFit(form)) S.tf.bad = 2; else if (Math.random() < risk) S.tf.bad = 1;
     this.fx('morph', { f: form });
@@ -170,12 +170,14 @@ const Sim = {
     if (ZoneRules.skipped(S.cp, V.pos.x)) { this.skipT += dt; this.say('You flew past a stop! Every stop, in order. Turn around and land there.', 'skip', 9); if (this.skipT > 25) this.wreck('Skipped a delivery stop'); } else this.skipT = 0;
     if (V.pos.x > 314 && V.pos.x < 350 && V.pos.y < -2) this.wreck('That is why it is called Regret Ravine');
     if (V.pos.y < -24 && !hasWater(V.pos.x, V.pos.z)) this.wreck('You found the bottom of the Big Nope');
-    if (S.water >= 1) this.wreck(S.form === 'boat' ? 'Sunk! Bail faster next time.' : 'That form does not float. Boat button.');
+    if (S.water >= 1) { if (S.form === 'boat') this.wreck('Sunk! Bail faster next time.'); else if (!S.tf) { S.water = 0.55; this.transform('boat'); if (S.tf) S.tf.bad = 0; this.say('Glub. I pressed the boat button for you.', 'glub', 8); } }
     
   },
   stepHazards(dt) {
     const S = G.S, V = Vehicle, cs = this.crewScale(), x = V.pos.x; S.gust = damp(S.gust, 0, 0.5, dt); S.stall = Math.max(0, S.stall - dt); S.cough = Math.max(0, S.cough - dt); this.horn = Math.max(0, this.horn - dt);
     const fires = S.probs.filter((p) => p.t === 'fire').length; if (fires) { S.hp = Math.max(0, S.hp - dt * 0.7 * fires * cs); S.health = Math.max(12, S.health - dt * 0.8 * fires * cs); if (S.water > 0.5) S.probs = S.probs.filter((p) => p.t !== 'fire' || Math.random() > dt); }
+    if (S.form !== 'boat' && !V.inWater) S.water = Math.max(0, S.water - dt * 0.05); // it all runs out of the door
+    if (S.form === 'boat' && !S.tf && V.inWater < 0.75 && V.pos.y - 1.6 - groundAt(x, V.pos.z, -50) < 0.9) this.say('You are at the shore. Switch to RV and drive right out.', 'shore', 40);
     S.stam = Math.min(100, S.stam + dt * 2.2); if (!V.airborne && V.vel.length() < 3) S.fuel = Math.min(100, S.fuel + dt * 2.5); // parked: the generator tops up the tank
     if (S.form === 'plane' && V.airborne) {
       if (Math.random() < dt * 0.05) { S.cough = 1.1; this.fx('cough', {}); } if (S.hp < 45 && Math.random() < dt * 0.02 * cs) this.addProblem('fire'); // only a badly beaten up plane smoulders if (Math.random() < dt * 0.14) { S.gust = 0.5 + Math.random() * 0.8; V.body.velocity.y += (Math.random() - 0.6) * 4; this.fx('gust', {}); }

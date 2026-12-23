@@ -617,7 +617,10 @@ const CONTROLLERS = {
       if (S.auto) { if (S.gear < 4 && s > top * 0.86 && I.y > 0) Sim.shift(1, true); else if (S.gear > 1 && s < this.top[S.gear - 2] * 0.55) Sim.shift(-1, true); }
       V.wheels(dt, S, I.y >= 0 || V.speed < 1 ? I.y : 0, Math.max(I.brake, I.y < 0 && V.speed > 1 ? 0.8 : 0), wet > 0.5 ? 0.1 : 1, (V.shift > 0 ? 0 : 1) * (s > top ? 0.05 : 1) * [9.2, 6.6, 4.9, 3.6][S.gear - 1] * V.power());
       if (Math.abs(I.y) > 0.1) S.fuel = Math.max(0, S.fuel - dt * 0.12);
-      if (wet > 0.4) { S.water = Math.min(1, S.water + dt * 0.055); const d = V.fwd; V.body.velocity.x += d.x * I.y * dt * 1.2; V.body.velocity.z += d.z * I.y * dt * 1.2; }
+      if (wet > 0.15) { // wading: the wheels churn, and near a shore they find the bottom and haul it out
+        const d = V.fwd, deep = V.pos.y - 1.5 - groundAt(V.pos.x, V.pos.z, -50), shore = 1 - smooth(1.5, 5, deep), ahead = groundAt(V.pos.x + d.x * 9, V.pos.z + d.z * 9, -50) - groundAt(V.pos.x, V.pos.z, -50), v = V.speed; if (wet > 0.4) S.water = Math.min(1, S.water + dt * lerp(0.03, 0.008, shore));
+        const a = I.y * (3.4 + 5.5 * shore) * clamp(1 - Math.abs(v) / 8, 0, 1) * (S.fuel > 0 ? 1 : 0.6); V.body.velocity.x += d.x * a * dt; V.body.velocity.z += d.z * a * dt; if (I.y > 0.1 && ahead > 0.4 && shore > 0.3 && v < 5) V.body.velocity.y += dt * Math.min(5, ahead * 1.6); V.body.angularVelocity.y += (-I.x * 0.8 * (I.y < 0 ? -1 : 1) - V.body.angularVelocity.y) * dt * 2 * Math.min(1, wet);
+      }
     },
   },
   // Plane: forgiving angles, stingy fuel, one engine stronger than the other
@@ -663,7 +666,10 @@ const CONTROLLERS = {
         if (S.anchor) { b.velocity.x *= 1 - dt * 2.5; b.velocity.z *= 1 - dt * 2.5; }
         const x = V.pos.x; if (x > 930 && x < 1115) { const dx = x + 6, dz = pathZ(dx) - pathZ(x); b.velocity.x += dt * 1.1; b.velocity.z += dt * 1.1 * dz / 6; } // river current
         if (Math.abs(I.y) > 0.1) S.fuel = Math.max(0, S.fuel - dt * 0.16);
-      } else if (!V.airborne) { // beached: it flops along like a sad seal
+      }
+      // running aground: the hull has rollers under it, so it slides up a beach and off again
+      const deepB = V.pos.y - 1.6 - groundAt(V.pos.x, V.pos.z, -50); if (deepB < 1.2 && wet > 0.02 && Math.abs(I.y) > 0.1 && Math.abs(vf) < 5) { const a = I.y * 9 * dt; b.velocity.x += V.fwd.x * a; b.velocity.z += V.fwd.z * a; if (groundAt(V.pos.x + V.fwd.x * 8 * Math.sign(I.y), V.pos.z + V.fwd.z * 8 * Math.sign(I.y), -50) > groundAt(V.pos.x, V.pos.z, -50) + 0.3) b.velocity.y += dt * 5; }
+      if (wet <= 0.2 && !V.airborne) { // beached: it flops along like a sad seal
         const hop = Math.sin(G.time * 7) > 0.6 && Math.abs(I.y) > 0.2 ? 1 : 0; if (hop) { b.velocity.x += V.fwd.x * I.y * dt * 9; b.velocity.z += V.fwd.z * I.y * dt * 9; b.velocity.y += dt * 9; } b.angularVelocity.y += -I.x * dt * 2 * hop;
       }
       S.water = clamp(S.water + dt * (wet > 0.2 ? 0.0028 + 0.011 * S.probs.filter((p) => p.t === 'leak').length * Sim.crewScale() : -0.03), 0, 1);
@@ -767,10 +773,10 @@ const Sim = {
     return true;
   },
   transform(form) {
-    const S = G.S; if (!FORMS.includes(form) || S.won || this.dead) return;
+    const S = G.S; if (!FORMS.includes(form) || this.dead) return;
     if (S.tf) { if (S.tf.to === form) return; S.tf = null; S.stall = 1; this.fx('jam', { s: 'Two buttons at once. It jammed.' }); return; } // interrupted by a crewmate
     if (S.form === form) { this.fx('nope', {}); return; }
-    S.tf = { to: form, t: 0, dur: TF_TIME * (S.water > 0.5 ? 1.4 : 1), bad: 0 };
+    if (S.form === 'boat' && form === 'rv') S.water = Math.min(S.water, 0.15); S.tf = { to: form, t: 0, dur: TF_TIME * (S.water > 0.5 ? 1.4 : 1), bad: 0 };
     const V = Vehicle, risk = clamp((55 - S.hp) / 130, 0, 0.4) + (S.water > 0.6 ? 0.2 : 0) + (V.up && V.up.y < 0.6 ? 0.35 : 0) + (S.viol > 0.6 ? 0.3 : 0);
     if (!this.canFit(form)) S.tf.bad = 2; else if (Math.random() < risk) S.tf.bad = 1;
     this.fx('morph', { f: form });
@@ -862,12 +868,14 @@ const Sim = {
     if (ZoneRules.skipped(S.cp, V.pos.x)) { this.skipT += dt; this.say('You flew past a stop! Every stop, in order. Turn around and land there.', 'skip', 9); if (this.skipT > 25) this.wreck('Skipped a delivery stop'); } else this.skipT = 0;
     if (V.pos.x > 314 && V.pos.x < 350 && V.pos.y < -2) this.wreck('That is why it is called Regret Ravine');
     if (V.pos.y < -24 && !hasWater(V.pos.x, V.pos.z)) this.wreck('You found the bottom of the Big Nope');
-    if (S.water >= 1) this.wreck(S.form === 'boat' ? 'Sunk! Bail faster next time.' : 'That form does not float. Boat button.');
+    if (S.water >= 1) { if (S.form === 'boat') this.wreck('Sunk! Bail faster next time.'); else if (!S.tf) { S.water = 0.55; this.transform('boat'); if (S.tf) S.tf.bad = 0; this.say('Glub. I pressed the boat button for you.', 'glub', 8); } }
     
   },
   stepHazards(dt) {
     const S = G.S, V = Vehicle, cs = this.crewScale(), x = V.pos.x; S.gust = damp(S.gust, 0, 0.5, dt); S.stall = Math.max(0, S.stall - dt); S.cough = Math.max(0, S.cough - dt); this.horn = Math.max(0, this.horn - dt);
     const fires = S.probs.filter((p) => p.t === 'fire').length; if (fires) { S.hp = Math.max(0, S.hp - dt * 0.7 * fires * cs); S.health = Math.max(12, S.health - dt * 0.8 * fires * cs); if (S.water > 0.5) S.probs = S.probs.filter((p) => p.t !== 'fire' || Math.random() > dt); }
+    if (S.form !== 'boat' && !V.inWater) S.water = Math.max(0, S.water - dt * 0.05); // it all runs out of the door
+    if (S.form === 'boat' && !S.tf && V.inWater < 0.75 && V.pos.y - 1.6 - groundAt(x, V.pos.z, -50) < 0.9) this.say('You are at the shore. Switch to RV and drive right out.', 'shore', 40);
     S.stam = Math.min(100, S.stam + dt * 2.2); if (!V.airborne && V.vel.length() < 3) S.fuel = Math.min(100, S.fuel + dt * 2.5); // parked: the generator tops up the tank
     if (S.form === 'plane' && V.airborne) {
       if (Math.random() < dt * 0.05) { S.cough = 1.1; this.fx('cough', {}); } if (S.hp < 45 && Math.random() < dt * 0.02 * cs) this.addProblem('fire'); // only a badly beaten up plane smoulders if (Math.random() < dt * 0.14) { S.gust = 0.5 + Math.random() * 0.8; V.body.velocity.y += (Math.random() - 0.6) * 4; this.fx('gust', {}); }
