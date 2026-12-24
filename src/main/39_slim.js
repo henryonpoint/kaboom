@@ -715,7 +715,7 @@ const Lod = {
 
 // Shapes that are built once and then shared: every townsperson, crate and snowball after the first costs nothing and leaves nothing behind.
 const Parts = new Map();
-function part(key, make) { let m = Parts.get(key); if (!m) Parts.set(key, m = lighten(make())); return m.clone(); }
+function part(key, make, fine) { let m = Parts.get(key); if (!m) { m = make(); if (fine) m.traverse((q) => { if (q.isMesh && !q.geometry.index) q.geometry = weld(q.geometry); }); /* small and seen close: share corners, drop nothing */ else m = lighten(m); Parts.set(key, m); } return m.clone(); }
 // One paint material used by still, repeated and moving shapes makes three.js look its shader up again at every change of kind.
 // Give each kind its own copy (same look, same shader) and that work disappears. Call it on anything new that goes into the scene.
 const Vary = {
@@ -754,7 +754,7 @@ const Tidy = {
   q: [],
   add(root, err, min) { root.traverse((m) => { const g = m.geometry; if (g && g.attributes && g.attributes.mg && !m.isInstancedMesh && !m.isSkinnedMesh && !g.userData.lite) this.q.push([m, err, min]); }); this.q.sort((a, b) => a[1] - b[1]); },
   // anything big still waiting when play begins is done in one go, so there is never a hitch while driving
-  // the seven kinds of people take a moment to sculpt: do it on the title screen or while parked, not on the first drive into town
-  jobs: [() => Shade.car(), ...[0, 1, 2, 3, 4, 5, 6].flatMap((i) => [() => sculptBody(i), () => sculptHead(i), () => { Shade.person(i); Crew.drop(Crew.build({ color: i, hat: i % 6 })); }]), () => Shade.distant()], jT: 0,
+  // the seven people take a moment to sculpt: do it on the title screen or while parked, not on the first drive into town
+  jobs: [() => Shade.car(), ...[0, 1, 2, 3, 4, 5, 6].flatMap((i) => [() => sculptBody(i), () => sculptHead(i), () => { Shade.person(i); Crew.drop(Crew.build({ color: i, hat: i % 6 })); }, () => Crew.drop(Crew.build({ color: i, hat: 4 }))]), () => Shade.distant()], jT: 0,
   update(dt = 0) { if (this.jobs.length && !this.q.length && (this.jT += dt) > 0.3 && (G.mode === 'title' || Vehicle.vel.length() < 0.7)) { this.jT = 0; this.jobs.shift()(); return; } if (!this.q.length) return; const t = performance.now(); let n = 0; if (G.mode === 'play' && !this.big) { this.big = 1; const b = this.q.filter((e) => tris(e[0].geometry) > 4000), r = this.q.filter((e) => tris(e[0].geometry) <= 4000); this.q = [...b, ...r]; n = b.length; } while (this.q.length && (n-- > 0 || performance.now() - t < 5)) { const [m, err, min] = this.q.shift(), g = m.geometry; if (g.userData.lite) continue; let q = slimCache.get(g); if (!q) { q = tris(g) > min ? slim(g, err) : g.index ? g : weld(g); q.userData.lite = 1; slimCache.set(g, q); } if (q !== g) { m.geometry = q; if (!q.boundingSphere) q.boundingSphere = g.boundingSphere; g.dispose(); } } },
 };
