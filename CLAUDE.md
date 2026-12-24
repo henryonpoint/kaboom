@@ -31,6 +31,8 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 - Hidden top level objects do not get their world position updated (`Game.still`); it happens in the frame they are shown.
 - Most lines here are long, so never put a `//` comment in the middle of one: it switches off the rest of the line. Use `/* */`.
 - Never put a field called `k` in the data of `Sim.fx`: it overwrites the event name.
+- The caverns (Henry asked for them, December 2026) are one cave world far off the map (z above `CAVE_Z`, centre `CZ`), reached from the eight surface entrances in `Cave.ins` and left by the lift, which always returns you to where you went in, so they can never be used to skip the map. Rules are in `29_caves.js`, pictures in `49z_cave_art.js`. `Cave.air` and `Cave.floor0` are both the rock you see and the walls you bump into: change shape only there. Five games: KaBowl, Mole Patrol and Crystal Choir are kept by the host in `S.cv`; soup and mine cart runs are played on your own machine and reported. Everything that moves by itself (soup, bowling rack) is worked out from the clock. Being underground is only a position, so nothing extra is sent. Rock light is baked into vertex colours from `lamps`; add a lamp before the rock is built or it will not show. While you are down there `CaveArt.pre` hides the whole surface for the drawing. Never add a light for the caves: they borrow `Art.tunLights[0]`. After touching them run `python3 tools/cavetest.py`.
+- Start-up tidying runs in slices of at most 90 ms (`Tidy.rush`): a longer freeze makes the room drop players.
 - Fires must stay rare: hard crashes and close blasts only, never at random on a healthy vehicle, and at most one every 40 s (`addProblem`). At full throttle the plane must lift off by itself in about 3 s, on land and water: check with `node tools/simtest.mjs takeoff`.
 - The octopus grabs once per trip and always lets go: three honks, or 18 s, or leaving boat form (`simtest.mjs octopus`).
 - Runtime dependencies: three 0.180.0 and cannon-es 0.20.0 from jsdelivr, plus the inlined simplifier. Everything else is generated in code.
@@ -45,5 +47,6 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 
 - `tools/simtest.mjs full|plane|takeoff|shore|octopus|crates|races|fun|quests|roads|fly|forms [hub] [-v]`: real physics and rules in Node, no picture. Fast.
 - `tools/nettest.py`: two players in two tabs over the room code.
+- `tools/cavetest.py`: two players in the caverns.
 - `tools/t.py`: helpers for headless screenshots (`step`, `shot`). `KB_LIB` points at a node_modules with three and cannon-es. No GPU in the cloud container, so never judge frame rate there.
 - URL options: `?auto&cp=2` starts at hub 2, `?q=low|medium|high`, `?net=local` plays between tabs, `?relay=ws://host:port` uses `relay.mjs`.

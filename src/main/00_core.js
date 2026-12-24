@@ -31,3 +31,9 @@ if (typeof window !== 'undefined') window.G = G;
 
 // whole number used as a row of yes or no marks, good for up to fifty
 const bitOn = (n, i) => Math.floor(n / 2 ** i) % 2 === 1, bitCount = (n) => { let q = 0; for (; n >= 1; n = Math.floor(n / 2)) q += n % 2; return q; };
+// ---- signed distance shapes: negative inside. Used for sculpting and for the shape of the caverns.
+const sdCap = (a, b, r0, r1) => { const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], L = bx * bx + by * by + bz * bz || 1e-9; return (x, y, z) => { const px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * bx + py * by + pz * bz) / L, 0, 1), dx = px - bx * t, dy = py - by * t, dz = pz - bz * t; return Math.sqrt(dx * dx + dy * dy + dz * dz) - r0 - (r1 - r0) * t; }; };
+const sdEll = (c, r) => (x, y, z) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2], k0 = Math.sqrt(a * a + b * b + d * d), e = a / r[0], f = b / r[1], g = d / r[2], k1 = Math.sqrt(e * e + f * f + g * g); return k1 < 1e-6 ? -Math.min(r[0], r[1], r[2]) : k0 * (k0 - 1) / k1; };
+const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+const blend = (L, k) => (x, y, z) => { let d = L[0](x, y, z); for (let i = 1; i < L.length; i++) d = smin(d, L[i](x, y, z), k); return d; };
+const CAVE_Z = 5000; // anything beyond this is underground, see 29_caves.js

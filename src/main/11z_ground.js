@@ -10,6 +10,7 @@ function buildHeights() {
 buildHeights();
 const PLATFORMS = []; // walkable box tops: {x0,x1,z0,z1,y}
 function groundAt(x, z, y = 1e9) {
+  if (z > CAVE_Z) return Cave.floor(x, z, y);
   const { nx, nz, x0, z0, cell, h } = inCore(x, z) ? TER : OUT;
   const fx = clamp((x - x0) / cell, 0, nx - 1.001), fz = clamp((z - z0) / cell, 0, nz - 1.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = i * nz + j;
   // same triangle split as the mesh
@@ -24,7 +25,7 @@ function groundNormal(x, z, y, out) {
 }
 // ---- water: a lake with its river, and the ocean
 const waterAmp = (x) => (x < 1300 ? 0.16 + 0.14 * smooth(900, 950, x) : 0.2 + 1.05 * envl(2620, 2700, 2960, 3050, x));
-const hasWater = (x, z = 0) => (x > 640 && x < 1165) || x > 2555 || (x < 478 && (z > 236 || z < -236 || x < -125));
+const hasWater = (x, z = 0) => z < CAVE_Z && ((x > 640 && x < 1165) || x > 2555 || (x < 478 && (z > 236 || z < -236 || x < -125)));
 function waterAt(x, z, t) {
   if (!hasWater(x, z)) return -1e9;
   return waterAmp(x) * (Math.sin(x * 0.07 + t * 1.1) * 0.55 + Math.sin(z * 0.09 - t * 0.9 + x * 0.03) * 0.35 + Math.sin((x + z) * 0.17 + t * 1.7) * 0.18);
