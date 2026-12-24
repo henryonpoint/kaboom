@@ -5,6 +5,7 @@ A co-op game with a warm, painterly, grounded look (human crew, wood cabin, sand
 ## Standing rules
 
 - No em dashes or double dashes in replies, docs, UI text or comments. Plain language.
+- The title logo (`71_logo.js`) wears the camper's paint: cream, orange stripe, green skirt, with a lit bomb and a camper wheel for the two o's and a copy of the real camper (`Logo.car`) flying out. Keep the letters pale against the dark blast, never orange on orange.
 - UI font is Fredoka. No blocky, condensed or typewriter fonts.
 - The plane must never be able to skip the map. After touching terrain, zones, hubs or flight, run `node tools/simtest.mjs plane` (every leg but the canyon must say blocked) and `node tools/simtest.mjs full` (must say FINISHED).
 - Planes fly freely except through the four `GATES` in `12_zones.js` (ridge, goose canyon, magnets, waterspouts). A gate pushes back anything in plane form, and anything of any form well above the real route.
